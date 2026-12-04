@@ -6,6 +6,8 @@ local TypedValue = bindClass "android.util.TypedValue"
 local ArrayListAdapter = bindClass "android.widget.ArrayListAdapter"
 local String =  bindClass "java.lang.String"
 local Colors = require "Colors"
+-- 同上:dp2px 曾由已移除的 UiUtil 提供,现在用布局助手自己的实现
+local Luadiv = require "luadiv"
 
 function _M.showlayout(layout)
   root.removeAllViews()
@@ -74,7 +76,7 @@ end
 
 local function getDefaultLayoutDrawable()
   return GradientDrawable()
-  .setStroke(dp2px(1), Colors.colorOutline, dp2px(4), dp2px(5))
+  .setStroke(Luadiv.dp2px(1), Colors.colorOutline, Luadiv.dp2px(4), Luadiv.dp2px(5))
   .setGradientRadius(700)
   .setGradientType(1)
 end
@@ -82,7 +84,7 @@ _M.getDefaultLayoutDrawable = getDefaultLayoutDrawable
 
 local function getSelectLayoutDrawable()
   return GradientDrawable()
-  .setStroke(dp2px(1), Colors.colorPrimary, 0, 0)
+  .setStroke(Luadiv.dp2px(1), Colors.colorPrimary, 0, 0)
   .setGradientRadius(700)
   .setGradientType(1)
 end

@@ -6,6 +6,16 @@
 - **适用场景**：Android开发中需手动处理位图、自定义Drawable的场景，如图标着色、尺寸适配、Canvas绘制等。
 - **优势**：支持本地/网络图片加载，提供颜色格式转换，优先使用LuaBitmapDrawable提升性能。
 
+> ⚠️ 本文示例里的 `dp2px(...)` 是**你自己脚本里的局部函数**,不是运行时全局函数。
+> 全局工具 `UiUtil` / `ThemeUtil` 已在 1.7.0 移除,`dp2px` 不再由框架提供。用前先定义:
+>
+> ```lua
+> local function dp2px(v)
+>   local d = activity.getResources().getDisplayMetrics().density
+>   return math.floor(v * d + 0.5)
+> end
+> ```
+
 ## 二、启用方式
 
 在项目 `settings.json` 文件中添加工具类到全局工具列表：

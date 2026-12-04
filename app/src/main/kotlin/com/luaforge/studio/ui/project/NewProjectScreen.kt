@@ -334,12 +334,6 @@ fun NewProjectScreen(
         }
     }
 
-    LaunchedEffect(projectName) {
-        if (projectName.isNotBlank()) {
-            packageName = ProjectUtil.generatePackageName(projectName)
-        }
-    }
-
     BackHandler {
         when (currentPage) {
             NewProjectPage.TEMPLATE_SELECTION -> onBack()
@@ -886,22 +880,6 @@ fun ProjectInfoPage(
                             keyboardActions = KeyboardActions(
                                 onNext = { focusManager.moveFocus(FocusDirection.Down) }
                             ),
-                            leadingIcon = {
-                                Icon(Icons.Filled.Title, contentDescription = null)
-                            },
-                            trailingIcon = {
-                                if (projectName.isNotBlank()) {
-                                    IconButton(
-                                        onClick = { onProjectNameChanged("") }
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.Clear,
-                                            contentDescription = stringResource(R.string.clear),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            },
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = MaterialTheme.colorScheme.primary,
                                 focusedLabelColor = MaterialTheme.colorScheme.primary
@@ -941,22 +919,6 @@ fun ProjectInfoPage(
                             keyboardActions = KeyboardActions(
                                 onDone = { focusManager.clearFocus() }
                             ),
-                            leadingIcon = {
-                                Icon(Icons.Filled.Code, contentDescription = null)
-                            },
-                            trailingIcon = {
-                                if (packageName.isNotBlank()) {
-                                    IconButton(
-                                        onClick = { onPackageNameChanged("") }
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.Clear,
-                                            contentDescription = stringResource(R.string.clear),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            },
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = MaterialTheme.colorScheme.primary,
                                 focusedLabelColor = MaterialTheme.colorScheme.primary
@@ -1143,18 +1105,22 @@ fun CompactUtilCard(
     }
 }
 /**
- * 圆形「重新加载」按钮:两个带箭头的半圆弧,用于随机生成项目名 / 包名。
+ * 「随机」按钮:一个带箭头的圆环,用于随机生成项目名 / 包名。
+ *
+ * ## 视觉
+ *
+ * 单段圆弧(留 80° 缺口)+ 缺口一端一个三角箭头,即通用的"刷新/再来一次"符号。
+ * 只作为**图标按钮**使用:无外圈底色、无边框,与输入框右侧的视觉重量一致 ——
+ * 早先版本画了双弧加圆底、体量偏大,在窄输入行旁显得喧宾夺主。
  *
  * ## 为什么用 Canvas 画而不是找现成图标
  *
- * Material Icons 里的 `Refresh` / `Autorenew` 是**单圈 + 单个箭头**的样式,
- * 与本项目其它地方的"重新加载"视觉不一致;而自定义矢量图需要额外的
- * `drawable` 下的 XML 矢量图。这里用 Compose `Canvas` 直接画两个对称的半圆 + 三角箭头,
- * 好处是:随主题色走(`MaterialTheme.colorScheme.primary`)、缩放不失真、
- * 不增加资源文件。
+ * Material Icons 的 `Refresh` 是"完整圆环 + 缺口 + 箭头",在小尺寸下细节糊在一起;
+ * 自定义矢量图需要额外的 `drawable` XML 资源。这里用 Compose `Canvas` 直接画,
+ * 好处是随主题色走(`MaterialTheme.colorScheme.primary`)、缩放不失真、不新增资源。
  *
- * 几何:两段 200° 的圆弧分居上下,各自末端带一个指向切线的三角箭头 ——
- * 就是常见的"循环/刷新"符号。
+ * 几何:半径取画布一半减去描边宽度,圆弧从 -60° 起扫 280°(留出右上缺口),
+ * 箭头贴在缺口的下侧端点。
  */
 @Composable
 fun RefreshCircleButton(
@@ -1163,58 +1129,37 @@ fun RefreshCircleButton(
     modifier: Modifier = Modifier
 ) {
     val tint = MaterialTheme.colorScheme.primary
-    val container = MaterialTheme.colorScheme.primaryContainer
 
     Box(
         modifier = modifier
-            .size(52.dp)
+            .size(44.dp)
+            // 圆形水波纹,但视觉上只留图标 —— 点击区域仍然是 44dp 的舒适触达尺寸
             .clip(CircleShape)
-            .background(container)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.size(22.dp)) {
-            val stroke = size.minDimension * 0.14f
-            val inset = stroke / 2f
-            val arcSize = Size(size.width - stroke, size.height - stroke)
-            val topLeft = Offset(inset, inset)
+        Canvas(modifier = Modifier.size(20.dp)) {
+            val stroke = size.minDimension * 0.13f
+            val radius = size.minDimension / 2f - stroke
+            val center = Offset(size.width / 2f, size.height / 2f)
 
-            // 上半弧:从 200° 起、扫过 140°(留出右侧缺口给箭头)
+            // 圆弧:从 -60° 扫 280°,缺口落在右上,与箭头衔接
             drawArc(
                 color = tint,
-                startAngle = 200f,
-                sweepAngle = 140f,
+                startAngle = -60f,
+                sweepAngle = 280f,
                 useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = Stroke(width = stroke, cap = StrokeCap.Round)
-            )
-            // 下半弧:对称
-            drawArc(
-                color = tint,
-                startAngle = 20f,
-                sweepAngle = 140f,
-                useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
+                topLeft = Offset(center.x - radius, center.y - radius),
+                size = Size(radius * 2, radius * 2),
                 style = Stroke(width = stroke, cap = StrokeCap.Round)
             )
 
-            // 箭头:上弧起点外侧一个三角,下弧起点外侧一个三角
+            // 箭头:贴在圆弧的起点(-60°),指向切线方向(顺时针)的径向外侧
             drawArrowHead(
-                centerX = size.width / 2f,
-                centerY = size.height / 2f,
-                radius = size.minDimension / 2f - inset,
-                angleDeg = 200f,
-                pointing = 250f,
-                color = tint
-            )
-            drawArrowHead(
-                centerX = size.width / 2f,
-                centerY = size.height / 2f,
-                radius = size.minDimension / 2f - inset,
-                angleDeg = 20f,
-                pointing = 70f,
+                cx = center.x,
+                cy = center.y,
+                radius = radius,
+                atAngleDeg = -60f,
                 color = tint
             )
         }
@@ -1222,37 +1167,36 @@ fun RefreshCircleButton(
 }
 
 /**
- * 在圆上指定角度处画一个三角箭头。
+ * 在圆上指定角度处画一个箭头三角。
  *
- * @param angleDeg  三角尖所在的角度(0° = 正右,顺时针增长)
- * @param pointing  三角朝向的角度
- * @param radius    三角尖到圆心的距离
+ * @param atAngleDeg 三角所在位置的极角(0° = 正右,顺时针为正)
+ * @param radius     极径(圆心到三角中心的距离)
  */
 private fun DrawScope.drawArrowHead(
-    centerX: Float,
-    centerY: Float,
+    cx: Float,
+    cy: Float,
     radius: Float,
-    angleDeg: Float,
-    pointing: Float,
+    atAngleDeg: Float,
     color: Color
 ) {
-    fun polar(angle: Float, r: Float): Offset {
-        val rad = Math.toRadians(angle.toDouble())
+    fun polar(angleDeg: Float, r: Float): Offset {
+        val rad = Math.toRadians(angleDeg.toDouble())
         return Offset(
-            (centerX + r * kotlin.math.cos(rad)).toFloat(),
-            (centerY + r * kotlin.math.sin(rad)).toFloat()
+            (cx + r * kotlin.math.cos(rad)).toFloat(),
+            (cy + r * kotlin.math.sin(rad)).toFloat()
         )
     }
 
-    val size = radius * 0.55f
-    val tip = polar(pointing, radius + size * 0.15f)
-    val left = polar(pointing - 130f, radius - size * 0.5f)
-    val right = polar(pointing + 130f, radius - size * 0.5f)
+    val h = radius * 0.62f
+    // 三角沿切向张开:以所在极角为中心 ±60° 取两个底角,尖点落在极角方向外侧
+    val tip = polar(atAngleDeg, radius + h * 0.55f)
+    val baseA = polar(atAngleDeg - 62f, radius - h * 0.15f)
+    val baseB = polar(atAngleDeg + 62f, radius - h * 0.15f)
 
     val path = Path().apply {
         moveTo(tip.x, tip.y)
-        lineTo(left.x, left.y)
-        lineTo(right.x, right.y)
+        lineTo(baseA.x, baseA.y)
+        lineTo(baseB.x, baseB.y)
         close()
     }
     drawPath(path = path, color = color)

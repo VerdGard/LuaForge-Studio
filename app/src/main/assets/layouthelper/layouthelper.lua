@@ -4,6 +4,9 @@ local AppBarLayout = bindClass "com.google.android.material.appbar.AppBarLayout"
 local MaterialToolbar = bindClass "com.google.android.material.appbar.MaterialToolbar"
 local LinearLayoutCompat = bindClass "androidx.appcompat.widget.LinearLayoutCompat"
 local Colors = require "Colors"
+-- 尺寸换算:1.7.0 移除了 UiUtil/ThemeUtil 提供的全局 dp2px / actionBarSize,
+-- 这里改用布局助手自带的实现(原先会因全局函数不存在直接崩在加载布局阶段)
+local Luadiv = require "luadiv"
 
 return {
   CoordinatorLayout,
@@ -20,7 +23,7 @@ return {
       backgroundColor = Colors.colorBackground,
       title = "布局助手",
       layout_scrollFlags = 3,
-      layout_height = actionBarSize() + dp2px(8),
+      layout_height = Luadiv.actionBarSize() + Luadiv.dp2px(8),
     },
   },
   {

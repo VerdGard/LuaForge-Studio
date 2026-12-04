@@ -6,6 +6,16 @@
 - **适用场景**：Android开发中各类图片展示需求，如头像、列表图片、 banner图等。
 - **优势**：复用原生高性能加载内核，兼容性强、稳定性高，无需从零开发基础加载能力。
 
+> ⚠️ 本文示例里的 `dp2px(...)` 是**你自己脚本里的局部函数**,不是运行时全局函数。
+> 全局工具 `UiUtil` / `ThemeUtil` 已在 1.7.0 移除,`dp2px` 不再由框架提供。用前先定义:
+>
+> ```lua
+> local function dp2px(v)
+>   local d = activity.getResources().getDisplayMetrics().density
+>   return math.floor(v * d + 0.5)
+> end
+> ```
+
 ## 二、启用方式
 
 在项目 `settings.json` 文件中添加工具类到全局工具列表：

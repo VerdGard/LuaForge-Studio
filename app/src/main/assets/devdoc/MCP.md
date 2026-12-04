@@ -211,12 +211,12 @@ read_build_log              # 失败后立刻读最近一次,直接看到卡在�
 | `list_global_utils` | 查看项目的 `global_utils`,以及这些工具类在运行时**实际会注册**的 Lua 全局函数(参数、返回类型、是否自动注入 context、同名覆盖) | `path` |
 | `call_global_util` | 在**运行中**的项目里调用 `global_utils` 注册的 Lua 全局函数 | `name` **必填**、`args`、`page`、`path`、`timeoutMs`(默认 5000) |
 
-`global_utils` 里的工具类会按规则把 `public static` 方法注册成 **Lua 全局函数**(如 `dp2px`、`parseColor`),
-因此 Lua 代码里可以直接调用。`list_global_utils` 的 `registeredFunctions` 与运行时注册共用同一套规则推导,
+`global_utils` 里的工具类会按规则把 `public static` 方法注册成 **Lua 全局函数**,
+因此 Lua 代码里可以直接调用(如 `BitmapUtil` 的 `loadImage`、`GlideUtil` 的 `loadRoundedImage`)。`list_global_utils` 的 `registeredFunctions` 与运行时注册共用同一套规则推导,
 不会与运行结果漂移;`overrides` 字段标出被后注册者覆盖的同名函数。OkHttpUtil 的网络方法注册在**全局表 `Https`** 下(`Https.get` / `Https.post` / `Https.upload` / `Https.download`),不再占用裸全局名。
 
 `call_global_util` 的调用方式与项目自身调用**完全同一条路径**(在运行实例主线程上执行),
-所以 `dp2px`、`statusBarHeight()` 这类需要真实 `Context` 的 UI 函数也能正常生效
+所以 `statusBarHeight()` 这类需要真实 `Context` 的 UI 函数也能正常生效
 (首个 `Context` / `Activity` 形参由框架自动注入,无需传入)。使用时注意:
 
 - 需要先 `run_project` 把项目跑起来;页面未运行时返回明确错误
