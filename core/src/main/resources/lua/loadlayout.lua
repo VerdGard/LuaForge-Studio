@@ -153,8 +153,20 @@ local function normalizeAttributes(layout)
   end
 end
 
--- 布局属性告警落盘:写入应用日志(luaforge.log),便于 MCP 运行时检查与排查
-local layoutLogPath = "/storage/emulated/0/LuaForge-Studio/luaforge.log"
+-- 布局属性告警落盘:写入应用日志(logs/luaforge.log),便于 MCP 运行时检查与排查
+-- 日志路径:优先问运行时(core 的 LfPaths 会按可写性选择外部/私有目录),
+-- 类不存在(脚本被拷到其它运行时)时退回约定的默认路径。
+local function resolveLogPath()
+  local ok, paths = pcall(function()
+    return luajava.bindClass("com.luaforge.studio.utils.LfPaths")
+  end)
+  if ok and paths ~= nil then
+    local ok2, p = pcall(function() return paths.logFile(activity) end)
+    if ok2 and type(p) == "string" and p ~= "" then return p end
+  end
+  return "/storage/emulated/0/LuaForge-Studio/logs/luaforge.log"
+end
+local layoutLogPath = resolveLogPath()
 local function logLayoutWarning(attribute, value, err)
   pcall(function()
     local file = io.open(layoutLogPath, "a+")

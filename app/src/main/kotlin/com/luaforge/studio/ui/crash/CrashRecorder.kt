@@ -2,6 +2,7 @@ package com.luaforge.studio.ui.crash
 
 import android.content.Context
 import android.os.Build
+import com.luaforge.studio.utils.AppPaths
 import com.luaforge.studio.utils.LogCatcher
 import java.io.File
 import java.io.PrintWriter
@@ -32,10 +33,10 @@ import java.util.concurrent.CopyOnWriteArrayList
  *
  * ## 落盘位置
  *
- * `/storage/emulated/0/LuaForge-Studio/crash/`,与 `luaforge.log` 同根,便于
- * 文件管理器或 adb 直接取。外部目录不可写(未授予「所有文件访问权限」)时
- * 自动回退到应用私有目录 `filesDir/crash/`,不丢记录。读取侧 [CrashStore]
- * 同时扫描两处,与日志的 `LogFileAccess` 保持同一套降级思路。
+ * `<容器根>/logs/crash/`(1.7.1 起从容器根的 `crash/` 迁入),便于文件管理器
+ * 或 adb 直接取。外部目录不可写(未授予「所有文件访问权限」)时自动回退到
+ * `filesDir/logs/crash/`,不丢记录。路径解析统一交给 [AppPaths],读取侧
+ * [CrashStore] 用同一套。
  *
  * ## 文件格式
  *
@@ -56,7 +57,7 @@ object CrashRecorder {
 
     private const val TAG = "CrashRecorder"
 
-    /** 目录名(位于 `LuaForge-Studio/` 与私有 `filesDir/` 之下同名)。 */
+    /** 目录名(位于 `logs/` 之下)。 */
     const val DIR_NAME = "crash"
 
     /** 元数据行前缀与版本,读取侧据此判断格式。 */
@@ -208,27 +209,14 @@ object CrashRecorder {
     // 目录
     // ------------------------------------------------------------------
 
-    /** 记录目录(外部优先,不可写时回退私有目录)。 */
+    /** 记录目录(路径与降级策略统一由 [AppPaths] 决定)。 */
     @JvmStatic
-    fun crashDir(context: Context): File {
-        val external = File(EXTERNAL_CRASH_DIR)
-        val parent = external.parentFile
-        if (parent != null && !parent.exists()) runCatching { parent.mkdirs() }
-        if (parent != null && parent.exists() && parent.canWrite()) {
-            if (!external.exists()) runCatching { external.mkdirs() }
-            if (external.exists()) return external
-        }
-        val fallback = File(context.filesDir, DIR_NAME)
-        if (!fallback.exists()) runCatching { fallback.mkdirs() }
-        return fallback
-    }
-
-    /** 外部记录目录(与 `luaforge.log` 同根)。 */
-    const val EXTERNAL_CRASH_DIR = "/storage/emulated/0/LuaForge-Studio/$DIR_NAME"
+    fun crashDir(context: Context): File = AppPaths.crashDir(context)
 
     /** 私有记录目录(外部不可写时的回退位置)。 */
     @JvmStatic
-    fun privateCrashDir(context: Context): File = File(context.filesDir, DIR_NAME)
+    fun privateCrashDir(context: Context): File =
+        File(File(context.filesDir, AppPaths.LOGS_DIR_NAME), DIR_NAME)
 
     private fun notifyListeners() {
         listeners.forEach {

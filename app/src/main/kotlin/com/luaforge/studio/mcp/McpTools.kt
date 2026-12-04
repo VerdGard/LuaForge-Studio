@@ -19,6 +19,7 @@ import com.luaforge.studio.ui.editor.getAppNameFromSettings
 import com.luaforge.studio.ui.project.TemplateItem
 import com.luaforge.studio.session.SessionHooks
 import com.luaforge.studio.ui.settings.SettingsManager
+import com.luaforge.studio.utils.AppPaths
 import com.luaforge.studio.utils.ConsoleUtil
 import com.luaforge.studio.utils.JsonUtil
 import com.luaforge.studio.utils.LuaParserUtil
@@ -59,7 +60,8 @@ import java.lang.reflect.Modifier
 object McpTools {
 
     private const val TAG = "McpTools"
-    private const val LOG_FILE_PATH = "/storage/emulated/0/LuaForge-Studio/luaforge.log"
+    private const val LOG_FILE_PATH =
+        AppPaths.EXTERNAL_ROOT + "/" + AppPaths.LOGS_DIR_NAME + "/" + AppPaths.RUNTIME_LOG_NAME
     private const val MAX_READ_BYTES = 2 * 1024 * 1024
 
     /** 等待编辑器控件就绪的重试次数与间隔(open_file / goto_line 共用)。 */
@@ -260,8 +262,9 @@ object McpTools {
                 obj(
                     "path" to strProp("项目路径,缺省为当前项目"),
                     "packageMode" to strProp(
-                        "打包方式:enc(普通加密,默认) / dex(脚本并入 dex) / " +
-                            "so(脚本藏进原生库);后两者产物中不含 lua 文件"
+                        "构建方式:enc(普通加密) / dex(脚本并入 dex) / " +
+                            "so(脚本追加到原生库)。dex 与 so 的产物中不含 lua 源文件。" +
+                            "省略时用「设置 → 构建」里的当前选择。"
                     )
                 )
             )
@@ -404,7 +407,9 @@ object McpTools {
                 obj(
                     "maxWidth" to intProp("最长边像素上限,默认 1280;超过则等比缩放"),
                     "inline" to boolProp("是否在结果里内联 base64 PNG,默认 false(仅返回路径)"),
-                    "path" to strProp("自定义输出文件路径;缺省写到 LuaForge-Studio/screenshot/")
+                    "path" to strProp(
+                        "自定义输出文件路径;缺省写到 LuaForge-Studio/logs/screenshot/"
+                    )
                 )
             )
         )
@@ -1634,11 +1639,14 @@ object McpTools {
             withContext(Dispatchers.Main) { viewModel.saveAllFilesSilently() }
         }
 
-        // 打包方式:与编辑器构建对话框等价,默认保持传统形态
-        val packageMode = when (args.optString("packageMode", "enc").lowercase(Locale.ROOT)) {
+        // 构建方式:显式传参优先;未传时跟随「设置 → 构建」里的长期偏好
+        // (1.7.1 起它不再是每次构建都要选一次的临时项)
+        val modeArg = args.optString("packageMode", "").trim().lowercase(Locale.ROOT)
+        val packageMode = when (modeArg) {
             "dex" -> PackageMode.DEX
             "so" -> PackageMode.SO
-            else -> PackageMode.PLAIN_ENC
+            "enc" -> PackageMode.PLAIN_ENC
+            else -> SettingsManager.currentSettings.packageMode
         }
 
         val result = withContext(Dispatchers.IO) {
@@ -2217,7 +2225,8 @@ object McpTools {
         return withContext(Dispatchers.IO) {
             val file = LogFileAccess.existingLogFile(context)
                 ?: return@withContext errorResult(
-                    "日志文件不存在(已检查 ${LogFileAccess.LEGACY_LOG_FILE_PATH} 与私有目录)"
+                    "日志文件不存在(已检查 ${AppPaths.runtimeLogFile(context).absolutePath}、" +
+                        "旧路径 ${LogFileAccess.LEGACY_LOG_FILE_PATH} 与私有目录)"
                 )
             val content = readTailText(file, 512 * 1024)
             val parsed = parseLogLines(content)
@@ -2378,10 +2387,7 @@ object McpTools {
                 val target = if (customPath.isNotEmpty()) {
                     File(customPath)
                 } else {
-                    val dir = File("/storage/emulated/0/LuaForge-Studio/screenshot")
-                    if (!dir.exists() && !dir.mkdirs()) {
-                        return@withContext errorResult("无法创建截图目录: ${dir.absolutePath}")
-                    }
+                    val dir = AppPaths.screenshotDir(context)
                     File(dir, "screen_" + System.currentTimeMillis() + ".png")
                 }
                 target.parentFile?.let { if (!it.exists()) it.mkdirs() }
@@ -2636,7 +2642,9 @@ object McpTools {
         // 日志目录 + 构建/备份输出
         roots.add(runCatching { File(LOG_FILE_PATH).parentFile?.canonicalPath }.getOrNull() ?: "/storage/emulated/0/LuaForge-Studio")
         // 日志回退到私有目录时,MCP 也要能清理它(否则 clear_logs 对其无效)
-        roots.add(runCatching { File(context.filesDir, "logs").canonicalPath }.getOrNull() ?: "")
+        roots.add(runCatching { File(context.filesDir, AppPaths.LOGS_DIR_NAME).canonicalPath }.getOrNull() ?: "")
+        // logs/ 下的构建日志、崩溃记录、截图
+        roots.add(runCatching { AppPaths.logsDir(context).canonicalPath }.getOrNull() ?: "")
         // 构建日志目录(可能在外部,也可能回退到私有)
         roots.add(runCatching { buildLogDir(context).canonicalPath }.getOrNull() ?: "")
         roots.addAll(extraAllowedDirs)

@@ -465,10 +465,10 @@ print("会落 luaforge.log,并被调试浮窗接管")   -- 运行时唯一推荐
 -- MCP: get_logs / get_runtime_errors / get_editor_logs / debugger_outputs 读取
 ```
 
-日志位置:`/storage/emulated/0/LuaForge-Studio/luaforge.log`
+日志位置:`/storage/emulated/0/LuaForge-Studio/logs/luaforge.log`
 (外部不可写时回退 `filesDir/logs/luaforge.log`)。
 
-崩溃会另存到 `/storage/emulated/0/LuaForge-Studio/crash/`(设置页「崩溃记录」可查看/删除)。
+崩溃会另存到 `/storage/emulated/0/LuaForge-Studio/logs/crash/`(设置页「崩溃记录」可查看/删除)。
 
 ---
 

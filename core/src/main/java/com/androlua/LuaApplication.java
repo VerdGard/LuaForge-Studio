@@ -151,6 +151,8 @@ public class LuaApplication extends Application implements LuaContext {
         super.onCreate();
         mApp = this;
         CrashHandler.getInstance().init(getApplicationContext());
+        // 让 core 侧的运行日志能在外部存储不可写时回退到应用私有目录
+        com.luaforge.studio.utils.RuntimeLog.install(getApplicationContext());
         mSharedPreferences = getSharedPreferences(this);
 
         //初始化AndroLua工作目录

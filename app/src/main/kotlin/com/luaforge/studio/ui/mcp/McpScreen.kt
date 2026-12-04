@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,8 +32,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,10 +42,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -168,7 +172,39 @@ fun McpScreen(
                             }
                         )
 
-                        if (currentSettingsState.mcpEnabled) {
+                        // 关闭状态不再"隐藏内容",而是保留布局、整体调暗并禁止编辑。
+                        // 理由:整块内容直接消失会让页面在开关切换时高度剧变(跳到顶部),
+                        // 也看不出有哪些能力可开;变暗 + 不可点既表达了禁用态,又保留了可发现性。
+                        // 总开关本身放在这个容器外面,所以它自己的颜色不受影响。
+                        //
+                        // 用 graphicsLayer(alpha) 而不是逐个换色:一次性覆盖所有子控件
+                        // (含 Switch、TextField、Divider),不必维护第二套配色。
+                        val contentAlpha by animateFloatAsState(
+                            targetValue = if (currentSettingsState.mcpEnabled) 1f else 0.38f,
+                            animationSpec = tween(durationMillis = 180),
+                            label = "mcp_content_alpha"
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer { alpha = contentAlpha }
+                                // 关闭时整块不可点:pointerInput 前置于子控件之前生效
+                                .then(
+                                    if (currentSettingsState.mcpEnabled) Modifier
+                                    else Modifier.pointerInput(Unit) {
+                                        awaitPointerEventScope {
+                                            while (true) {
+                                                awaitPointerEvent().changes.forEach { it.consume() }
+                                            }
+                                        }
+                                    }
+                                )
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
                             OutlinedTextField(
                                 value = mcpPortText,
                                 onValueChange = { input ->
@@ -464,6 +500,7 @@ fun McpScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            }
                         }
                     }
                 }

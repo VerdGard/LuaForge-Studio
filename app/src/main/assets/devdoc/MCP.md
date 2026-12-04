@@ -1,4 +1,4 @@
-# MCP 服务(LuaForge-Studio 1.7.0)
+# MCP 服务(LuaForge-Studio 1.7.1)
 
 把编辑器的能力(读写代码、调试运行、构建 APK、界面检查)通过 [Model Context Protocol](https://modelcontextprotocol.io) 暴露给外部 AI 客户端。
 
@@ -115,7 +115,7 @@ curl -X POST http://127.0.0.1:9123/ -H 'Content-Type: application/json' \
 | --- | --- | --- |
 | `compile_file` | 编译单个 `.lua`/`.aly`;默认在验证成功后**删除** `.luac`/`.alyc` 产物 | `path`(缺省用活动文件)、`keepOutput`(true 时保留产物) |
 | `clean_compiled` | 清理项目内的编译产物(历史残留) | `path`、`dryRun` |
-| `build_apk` | 构建并签名 APK,返回输出路径(等价于编辑器「构建项目」的**默认构建类型**:加密打包) | `path` |
+| `build_apk` | 构建并签名 APK,返回输出路径(等价于编辑器「构建项目」的**默认构建类型**:加密打包) | `path`、`packageMode`(enc/dex/so,省略则用设置里的构建方式) |
 | `run_project` | 调试运行项目(启动 `LuaActivity` 加载 `main.lua`)。默认只启动;传 `stop=true` 则在 `waitMs` 后抓取 `capture` 指定内容、结束运行并退回编辑界面,一次性拿到本次运行信息。**项目已在运行时先结束旧实例再启动新的**,始终只保留一个运行页面,并让调试浮窗按本次会话重新注入;`reuse=true` 才复用运行中的实例(不重启) | `path`、`waitMs`、`capture`(`debugger`/`errors`/`log`)、`clearLogs`、`captureLines`、`stop`、`returnToEditor`、`reuse` |
 | `stop_project` | 结束运行中的项目并回到编辑界面(可 `page`/`path` 指定实例) | `page`、`path`、`returnToEditor`、`timeoutMs` |
 | `install_apk` | 唤起系统安装器安装 APK | `path` **必填** |
@@ -138,7 +138,7 @@ curl -X POST http://127.0.0.1:9123/ -H 'Content-Type: application/json' \
 
 编辑器里「构建项目」会先弹出构建对话框,可选择**构建类型**(跟随项目设置 / Debug 版 /
 Release 版)与**打包方式**(普通加密 / 封装进 dex / 封装进 so)。
-`build_apk` 走的是 `BuildType.PROJECT_DEFAULT` + 默认打包方式,即加密打包且调试模式沿用项目设置;
+`build_apk` 走的是 `BuildType.PROJECT_DEFAULT` + **设置里当前选中的构建方式**,即加密打包且调试模式沿用项目设置;
 需要指定构建类型或打包方式时请在编辑器界面构建。
 
 ### 运行时界面检查
@@ -157,8 +157,8 @@ Release 版)与**打包方式**(普通加密 / 封装进 dex / 封装进 so)。
 | `read_build_log` | 读取一次构建的完整过程日志:**逐步耗时 + 失败处堆栈**;不传 `path` 读最近一次 | `path`、`maxChars`(默认 200000) |
 
 `read_build_log` 是排查"构建失败"的首选工具:每次构建都会在
-`/storage/emulated/0/LuaForge-Studio/buildlogs/`(不可写时回退到
-`files/buildlogs/`)写一个 `build_yyyy-MM-dd_HH-mm-ss.log`,内含构建入参、
+`/storage/emulated/0/LuaForge-Studio/logs/build/`(不可写时回退到
+`files/logs/build/`)写一个 `build_yyyy-MM-dd_HH-mm-ss.log`,内含构建入参、
 环境、每一步的开始/结束/耗时,以及失败处的**调用位置与完整 Caused by 链**。
 典型用法:
 
@@ -274,7 +274,7 @@ compile_file keepOutput=false   # 编译验证,成功后自动清理产物
 - 监听 `0.0.0.0`(所有网卡),因此回环地址与局域网地址都可访问;服务随应用进程存活,退出应用即停止
 - 回环地址始终可用;局域网地址仅在设备有非回环 IPv4 时出现
 - 勾选“需要访问令牌”后可限制访问来源
-- 日志文件:`/storage/emulated/0/LuaForge-Studio/luaforge.log`;
+- 日志文件:`/storage/emulated/0/LuaForge-Studio/logs/luaforge.log`;
   该外部路径不可写时(未授予文件权限)自动回退到应用私有目录
   `files/logs/luaforge.log`,读取方会自动在两者间取有内容的那个
 
@@ -284,7 +284,7 @@ compile_file keepOutput=false   # 编译验证,成功后自动清理产物
 - 编辑器相关操作必须在主线程执行,`open_file` 依赖 API 34+ 的编辑器实现
 - `check_screen` 只读取当前前台 Activity;界面未启动时会返回“没有前台 Activity”
 - 单次 `dump_screen` 最多 3000 个节点,超出部分被截断并置 `truncated=true`
-- `capture_screen` 默认输出到 `/storage/emulated/0/LuaForge-Studio/screenshot/`,`inline=true` 时
+- `capture_screen` 默认输出到 `/storage/emulated/0/LuaForge-Studio/logs/screenshot/`,`inline=true` 时
   额外返回 base64(大屏设备建议保持 `maxWidth` 缩小,否则单次响应可达数 MB)
 - 日志读取上限 512KB / `read_file` 上限 2MB
 - `call_global_util` 只支持可 JSON 表达的标量参数;需要控件 / Java 对象的函数请直接在项目代码里调用

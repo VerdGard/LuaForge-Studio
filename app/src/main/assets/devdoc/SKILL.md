@@ -423,7 +423,7 @@ ids.title.setText("也改过了")
 | `android.R` / `androidx.R` / `material.R` | 框架 / AppCompat / Material 资源 |
 | `luajava` | 桥接库;额外带 `luadir` / `luapath` / `luaextdir` 三个路径字段 |
 | `Https` | **仅当 `global_utils` 含 `OkHttpUtil` 时注入**:`Https.get/post/upload/download` |
-| `print` | 定制打印 → `sendMsg` → logcat + `luaforge.log`(多参数以 tab 分隔) |
+| `print` | 定制打印 → `sendMsg` → logcat + `logs/luaforge.log`(多参数以 tab 分隔) |
 | `set(name, v)` / `call(name, ...)` | 跨线程设值/调用 |
 
 `require "import"` 之后:
@@ -460,7 +460,7 @@ for v in enum(someEnumeration) do print(v) end
 ```
 
 **`printstack() -> nil`** —— 打印当前调用栈(含各层 upvalue),排查"谁调了我"用。
-输出进 `luaforge.log`。
+输出进 `logs/luaforge.log`。
 
 ```lua
 local function inner() printstack() end
@@ -1117,7 +1117,7 @@ end))
 3. 尺寸:直接写数字是 **px**;`"100dp"` / `"20sp"` 走单位解析;简写只认 §1.5 那几个词。
 4. `onClick = "funcName"` 的字符串必须能在 `views` 或 `_G` 找到同名函数,否则**只在运行时**报错。
 5. 布局属性写错多数会 `error("Layout loading error: ... key='x'")` 打断加载,所以跑完必须读日志。
-6. 调试用 `print` 即可,输出会落 `luaforge.log`,用 MCP `get_logs` / `get_runtime_errors` 读。
+6. 调试用 `print` 即可,输出会落 `logs/luaforge.log`,用 MCP `get_logs` / `get_runtime_errors` 读。
 7. `canvas` 原生模块的方法**不会自动带 self**,第一个参数永远要传 canvas 本身。
 8. **不要用 `require "canvas"` 的 `get()`** —— 它会替换共享的 Java 对象元表,把该
    LuaState 里所有 Java 方法解析搞坏(详见 `LuaDraw.md` §2.1)。
@@ -1215,9 +1215,9 @@ curl -X POST http://127.0.0.1:9123/ -H 'Content-Type: application/json' \
 | `check_screen` | 按预期校验界面 | `expectTexts`、`expectAnyOf`、`absentTexts`、`minViews` |
 | `wait_for_text` | 轮询等待文本出现/消失 | `text` **必填**、`absent`、`timeoutMs`、`intervalMs` |
 | `get_runtime_errors` | 读日志中的运行时错误 | `lines` |
-| `clear_logs` | 清空 `luaforge.log` | — |
+| `clear_logs` | 清空 `logs/luaforge.log` | — |
 | `get_logs` | 读日志原始文本尾部 | `lines` |
-| `get_editor_logs` | **把 `luaforge.log` 解析成结构化条目**,可精确按级别/tag/关键字过滤 | `level`、`tag`、`query`、`limit` |
+| `get_editor_logs` | **把 `logs/luaforge.log` 解析成结构化条目**,可精确按级别/tag/关键字过滤 | `level`、`tag`、`query`、`limit` |
 | `list_build_logs` | 列每次构建的独立日志 | `limit` |
 | `read_build_log` | 读一次构建的完整过程日志(逐步耗时 + 失败堆栈) | `path`、`maxChars` |
 
@@ -1309,18 +1309,34 @@ install_apk path="<上一步输出>"
 MCP 只允许访问这些根:
 
 - 可配置的项目根:`settings.projectStoragePath`;未配置时 `getExternalFilesDir(null)/projects`
-- `/storage/emulated/0/LuaForge-Studio`(含日志、崩溃记录)
-- 其下 `build`、`backup`
+- `/storage/emulated/0/LuaForge-Studio`(其下 `logs`、`build`、`backup` 全部可读写)
 
 路径经 `canonicalPath` 归一化后做前缀匹配,空值与文件系统根 `/` 被过滤。
 
 **日志与崩溃记录**
 
+1.7.1 起所有运行期产物统一收进 `logs/`:
+
 | 内容 | 路径 | 回退 |
 |---|---|---|
-| 运行/IDE 日志 | `/storage/emulated/0/LuaForge-Studio/luaforge.log` | `filesDir/logs/luaforge.log` |
-| 崩溃记录 | `/storage/emulated/0/LuaForge-Studio/crash/crash_*.log` | `filesDir/crash/` |
-| 构建日志 | `/storage/emulated/0/LuaForge-Studio/buildlogs/` | `filesDir/buildlogs/` |
+| 运行/IDE 日志 | `/storage/emulated/0/LuaForge-Studio/logs/luaforge.log` | `filesDir/logs/luaforge.log` |
+| 崩溃记录 | `/storage/emulated/0/LuaForge-Studio/logs/crash/crash_*.log` | `filesDir/logs/crash/` |
+| 构建日志 | `/storage/emulated/0/LuaForge-Studio/logs/build/` | `filesDir/logs/build/` |
+| 截图 | `/storage/emulated/0/LuaForge-Studio/logs/screenshot/` | `filesDir/logs/screenshot/` |
+
+> 旧路径(`luaforge.log`、`buildlogs/`、`crash/`、`screenshot/` 直接位于容器根)在首次
+> 启动时自动迁移;迁移失败(权限不足/文件被占用)时旧文件保留原处,读取侧仍会兼容。
+>
+> **写路径不要硬编码**。Lua 侧取法:
+>
+> ```lua
+> local ok, LfPaths = pcall(function()
+>   return luajava.bindClass("com.luaforge.studio.utils.LfPaths")
+> end)
+> local logPath = ok and LfPaths.logFile(activity)
+>   or "/storage/emulated/0/LuaForge-Studio/logs/luaforge.log"
+> io.open(logPath, "a+"):write("...")
+> ```
 
 `get_logs` 读取上限 512KB,`read_file` 上限 2MB。超过 2MB 用 `read_file startLine/endLine`
 按行读,配合 `file_info` 的 `md5`/`lines` 做完整性校验;写回用

@@ -11,11 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material3.Icon
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -87,21 +84,32 @@ fun InstallApkDialog(
  *
  * "未加密版"决定是否加密 Lua 源码,"Debug / Release 版"决定打包内的
  * `debugmode`(运行时调试模式的来源)。二者相互独立,因此这里一次性选择。
+ *
+ * 1.7.1 起「构建方式」(普通加密 / 封装进 dex / 封装进 so)不在本弹窗选择,
+ * 而是作为长期偏好移到设置页「构建」卡片里 —— 它决定的是这个项目**持续**
+ * 以什么形态发布,不该每次构建都重选一遍。
  */
 @Composable
 fun BuildTypeDialog(
     showBuildTypeDialog: Boolean,
     onDismiss: () -> Unit,
-    onConfirm: (BuildType, PackageMode) -> Unit,
-    modifier: Modifier = Modifier
+    onConfirm: (BuildType) -> Unit,
+    modifier: Modifier = Modifier,
+    /**
+     * 上次为该项目选择的构建类型;为空(首次构建)时用 [BuildType.PROJECT_DEFAULT]。
+     *
+     * 传入而不是在对话框内部读设置:对话框是纯展示组件,读写外部状态的职责
+     * 留给调用方,也让 Preview / 测试可以不依赖 SettingsManager。
+     */
+    initialType: BuildType? = null
 ) {
     if (!showBuildTypeDialog) return
 
-    // 默认跟随项目属性中的加密/调试设置
-    var selected by remember { mutableStateOf(BuildType.PROJECT_DEFAULT) }
-    // 打包方式与构建类型正交:默认保持传统的"独立文件"形态,避免老用户
-    // 升级后产物形态无预警地变化。
-    var selectedMode by remember { mutableStateOf(PackageMode.PLAIN_ENC) }
+    // 每次都按 initialType 重新初始化:对话框关闭后再打开应回到"上次确认的那个",
+    // 而不是停留在上一次未确认的临时选择
+    var selected by remember(showBuildTypeDialog, initialType) {
+        mutableStateOf(initialType ?: BuildType.PROJECT_DEFAULT)
+    }
 
     AlertDialog(
         modifier = modifier,
@@ -128,21 +136,14 @@ fun BuildTypeDialog(
 
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = stringResource(R.string.code_editor_package_mode),
-                    style = MaterialTheme.typography.labelLarge,
+                    text = stringResource(R.string.code_editor_package_mode_hint_in_settings),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                PackageMode.selectable.forEach { mode ->
-                    PackageModeOption(
-                        mode = mode,
-                        selected = selectedMode == mode,
-                        onSelect = { selectedMode = mode }
-                    )
-                }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(selected, selectedMode) }) {
+            TextButton(onClick = { onConfirm(selected) }) {
                 Text(stringResource(R.string.code_editor_build_start))
             }
         },
@@ -154,90 +155,20 @@ fun BuildTypeDialog(
     )
 }
 
-/** 打包方式单选项。 */
+/** 打包方式标题(设置页与构建弹窗共用)。 */
 @Composable
-private fun PackageModeOption(
-    mode: PackageMode,
-    selected: Boolean,
-    onSelect: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onSelect),
-        shape = MaterialTheme.shapes.medium,
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-        },
-        border = if (selected) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-        } else {
-            null
-        }
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            RadioButton(selected = selected, onClick = onSelect)
-
-            Icon(
-                imageVector = packageModeIcon(mode),
-                contentDescription = null,
-                tint = if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                modifier = Modifier.size(20.dp)
-            )
-
-            Column(
-                modifier = Modifier.padding(start = 2.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = packageModeLabel(mode),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = packageModeDescription(mode),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-/** 打包方式标题。 */
-@Composable
-private fun packageModeLabel(mode: PackageMode): String = when (mode) {
+fun packageModeLabel(mode: PackageMode): String = when (mode) {
     PackageMode.PLAIN_ENC -> stringResource(R.string.code_editor_package_mode_enc)
     PackageMode.DEX -> stringResource(R.string.code_editor_package_mode_dex)
     PackageMode.SO -> stringResource(R.string.code_editor_package_mode_so)
 }
 
-/** 打包方式说明。 */
+/** 打包方式说明(设置页与构建弹窗共用)。 */
 @Composable
-private fun packageModeDescription(mode: PackageMode): String = when (mode) {
+fun packageModeDescription(mode: PackageMode): String = when (mode) {
     PackageMode.PLAIN_ENC -> stringResource(R.string.code_editor_package_mode_enc_desc)
     PackageMode.DEX -> stringResource(R.string.code_editor_package_mode_dex_desc)
     PackageMode.SO -> stringResource(R.string.code_editor_package_mode_so_desc)
-}
-
-/** 打包方式图标。 */
-private fun packageModeIcon(mode: PackageMode): ImageVector = when (mode) {
-    PackageMode.PLAIN_ENC -> Icons.Filled.Lock
-    PackageMode.DEX -> Icons.Filled.Android
-    PackageMode.SO -> Icons.Filled.Memory
 }
 
 /** 构建类型单选项。 */

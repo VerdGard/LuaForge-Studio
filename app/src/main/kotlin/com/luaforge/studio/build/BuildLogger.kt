@@ -1,6 +1,7 @@
 package com.luaforge.studio.build
 
 import android.content.Context
+import com.luaforge.studio.utils.AppPaths
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -21,8 +22,8 @@ import java.util.Locale
  *    是**深层调用**抛出的(ECJ 编译、D8 转换、R8 重写、zip 打包),
  *    没有 stack trace 就只能靠猜。
  *
- * 因此每次构建开一个独立文件:`/storage/emulated/0/LuaForge-Studio/buildlogs/`
- * 下按**到秒**的时间戳命名。内容包含:
+ * 因此每次构建开一个独立文件:`<容器根>/logs/build/` 下按**到秒**的时间戳命名
+ * (1.7.1 起从容器根的 `buildlogs/` 迁入 `logs/build/`)。内容包含:
  *
  * - 构建入参与环境(内存、ABI、模式、开关);
  * - 每一步的开始 / 结束 / 耗时,失败时标记失败步骤;
@@ -40,8 +41,6 @@ object BuildLogger {
 
     private const val TAG = "BuildLogger"
 
-    /** 构建日志目录(与 luaforge.log 同级,便于一起收集)。 */
-    private const val LOG_DIR = "/storage/emulated/0/LuaForge-Studio/buildlogs"
 
     /** 进程内当前活跃的构建日志。 */
     private var current: Session? = null
@@ -221,22 +220,12 @@ object BuildLogger {
     }
 
     /**
-     * 选定日志目录。
+     * 构建日志目录。
      *
-     * 外部目录要 `MANAGE_EXTERNAL_STORAGE` 才可写;拿不到权限时退到
-     * `filesDir/buildlogs` —— 与日志主文件同样的取舍:宁可换地方,
-     * 也不能"构建失败但没有任何记录"。
+     * 统一由 [AppPaths] 解析:`<容器根>/logs/build`,不可写时回退
+     * `filesDir/logs/build`。目录已确保存在。
      */
-    private fun resolveDir(context: Context): File {
-        val external = File(LOG_DIR)
-        val ok = try {
-            if (!external.exists()) external.mkdirs()
-            external.isDirectory && external.canWrite()
-        } catch (_: Throwable) {
-            false
-        }
-        return if (ok) external else File(context.filesDir, "buildlogs")
-    }
+    private fun resolveDir(context: Context): File = AppPaths.buildLogDir(context)
 
     /** 构建日志目录(供界面/MCP 展示)。 */
     @JvmStatic

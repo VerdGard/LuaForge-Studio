@@ -22,6 +22,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,7 +46,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -65,11 +72,11 @@ import com.luaforge.studio.R
 import com.luaforge.studio.ui.components.MarkdownDialog
 import com.luaforge.studio.ui.components.SwitchBar
 import com.luaforge.studio.utils.*
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 // 全局工具项数据类 - 使用资源 ID
 data class GlobalUtilItem(
@@ -865,36 +872,49 @@ fun ProjectInfoPage(
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    OutlinedTextField(
-                        value = projectName,
-                        onValueChange = onProjectNameChanged,
-                        label = { Text(stringResource(R.string.new_project_name_hint)) },
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                        keyboardActions = KeyboardActions(
-                            onNext = { focusManager.moveFocus(FocusDirection.Down) }
-                        ),
-                        leadingIcon = {
-                            Icon(Icons.Filled.Title, contentDescription = null)
-                        },
-                        trailingIcon = {
-                            if (projectName.isNotBlank()) {
-                                IconButton(
-                                    onClick = { onProjectNameChanged("") }
-                                ) {
-                                    Icon(
-                                        Icons.Filled.Clear,
-                                        contentDescription = stringResource(R.string.clear),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = projectName,
+                            onValueChange = onProjectNameChanged,
+                            label = { Text(stringResource(R.string.new_project_name_hint)) },
+                            modifier = Modifier.weight(1f),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                            keyboardActions = KeyboardActions(
+                                onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                            ),
+                            leadingIcon = {
+                                Icon(Icons.Filled.Title, contentDescription = null)
+                            },
+                            trailingIcon = {
+                                if (projectName.isNotBlank()) {
+                                    IconButton(
+                                        onClick = { onProjectNameChanged("") }
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.Clear,
+                                            contentDescription = stringResource(R.string.clear),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
-                            }
-                        },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            focusedLabelColor = MaterialTheme.colorScheme.primary
+                            },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                focusedLabelColor = MaterialTheme.colorScheme.primary
+                            )
                         )
-                    )
+                        // 随机名称:圆钮,两个带箭头的半圆(刷新样式)
+                        RefreshCircleButton(
+                            contentDescription = stringResource(R.string.new_project_random_name),
+                            onClick = {
+                                onProjectNameChanged(ProjectUtil.generateRandomProjectName())
+                            }
+                        )
+                    }
                 }
 
                 Column(
@@ -907,36 +927,49 @@ fun ProjectInfoPage(
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    OutlinedTextField(
-                        value = packageName,
-                        onValueChange = onPackageNameChanged,
-                        label = { Text(stringResource(R.string.new_project_package_hint)) },
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(
-                            onDone = { focusManager.clearFocus() }
-                        ),
-                        leadingIcon = {
-                            Icon(Icons.Filled.Code, contentDescription = null)
-                        },
-                        trailingIcon = {
-                            if (packageName.isNotBlank()) {
-                                IconButton(
-                                    onClick = { onPackageNameChanged("") }
-                                ) {
-                                    Icon(
-                                        Icons.Filled.Clear,
-                                        contentDescription = stringResource(R.string.clear),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = packageName,
+                            onValueChange = onPackageNameChanged,
+                            label = { Text(stringResource(R.string.new_project_package_hint)) },
+                            modifier = Modifier.weight(1f),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(
+                                onDone = { focusManager.clearFocus() }
+                            ),
+                            leadingIcon = {
+                                Icon(Icons.Filled.Code, contentDescription = null)
+                            },
+                            trailingIcon = {
+                                if (packageName.isNotBlank()) {
+                                    IconButton(
+                                        onClick = { onPackageNameChanged("") }
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.Clear,
+                                            contentDescription = stringResource(R.string.clear),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
-                            }
-                        },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            focusedLabelColor = MaterialTheme.colorScheme.primary
+                            },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                focusedLabelColor = MaterialTheme.colorScheme.primary
+                            )
                         )
-                    )
+                        // 随机包名:com.<4~6 字母>.<4~6 字母>
+                        RefreshCircleButton(
+                            contentDescription = stringResource(R.string.new_project_random_package),
+                            onClick = {
+                                onPackageNameChanged(ProjectUtil.generateRandomPackageName())
+                            }
+                        )
+                    }
                 }
 
                 SwitchBar(
@@ -1108,4 +1141,119 @@ fun CompactUtilCard(
             onDismissRequest = { showMarkdownDialog = false }
         )
     }
+}
+/**
+ * 圆形「重新加载」按钮:两个带箭头的半圆弧,用于随机生成项目名 / 包名。
+ *
+ * ## 为什么用 Canvas 画而不是找现成图标
+ *
+ * Material Icons 里的 `Refresh` / `Autorenew` 是**单圈 + 单个箭头**的样式,
+ * 与本项目其它地方的"重新加载"视觉不一致;而自定义矢量图需要额外的
+ * `drawable/*.xml`。这里用 Compose `Canvas` 直接画两个对称的半圆 + 三角箭头,
+ * 好处是:随主题色走(`MaterialTheme.colorScheme.primary`)、缩放不失真、
+ * 不增加资源文件。
+ *
+ * 几何:两段 200° 的圆弧分居上下,各自末端带一个指向切线的三角箭头 ——
+ * 就是常见的"循环/刷新"符号。
+ */
+@Composable
+fun RefreshCircleButton(
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val tint = MaterialTheme.colorScheme.primary
+    val container = MaterialTheme.colorScheme.primaryContainer
+
+    Box(
+        modifier = modifier
+            .size(52.dp)
+            .clip(CircleShape)
+            .background(container)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(22.dp)) {
+            val stroke = size.minDimension * 0.14f
+            val inset = stroke / 2f
+            val arcSize = Size(size.width - stroke, size.height - stroke)
+            val topLeft = Offset(inset, inset)
+
+            // 上半弧:从 200° 起、扫过 140°(留出右侧缺口给箭头)
+            drawArc(
+                color = tint,
+                startAngle = 200f,
+                sweepAngle = 140f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round)
+            )
+            // 下半弧:对称
+            drawArc(
+                color = tint,
+                startAngle = 20f,
+                sweepAngle = 140f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round)
+            )
+
+            // 箭头:上弧起点外侧一个三角,下弧起点外侧一个三角
+            drawArrowHead(
+                centerX = size.width / 2f,
+                centerY = size.height / 2f,
+                radius = size.minDimension / 2f - inset,
+                angleDeg = 200f,
+                pointing = 250f,
+                color = tint
+            )
+            drawArrowHead(
+                centerX = size.width / 2f,
+                centerY = size.height / 2f,
+                radius = size.minDimension / 2f - inset,
+                angleDeg = 20f,
+                pointing = 70f,
+                color = tint
+            )
+        }
+    }
+}
+
+/**
+ * 在圆上指定角度处画一个三角箭头。
+ *
+ * @param angleDeg  三角尖所在的角度(0° = 正右,顺时针增长)
+ * @param pointing  三角朝向的角度
+ * @param radius    三角尖到圆心的距离
+ */
+private fun DrawScope.drawArrowHead(
+    centerX: Float,
+    centerY: Float,
+    radius: Float,
+    angleDeg: Float,
+    pointing: Float,
+    color: Color
+) {
+    fun polar(angle: Float, r: Float): Offset {
+        val rad = Math.toRadians(angle.toDouble())
+        return Offset(
+            (centerX + r * kotlin.math.cos(rad)).toFloat(),
+            (centerY + r * kotlin.math.sin(rad)).toFloat()
+        )
+    }
+
+    val size = radius * 0.55f
+    val tip = polar(pointing, radius + size * 0.15f)
+    val left = polar(pointing - 130f, radius - size * 0.5f)
+    val right = polar(pointing + 130f, radius - size * 0.5f)
+
+    val path = Path().apply {
+        moveTo(tip.x, tip.y)
+        lineTo(left.x, left.y)
+        lineTo(right.x, right.y)
+        close()
+    }
+    drawPath(path = path, color = color)
 }

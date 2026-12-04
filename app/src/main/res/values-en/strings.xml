@@ -780,4 +780,11 @@
     <string name="collab_editor_conflicts">%1$d file(s) changed externally while you have unsaved edits</string>
     <string name="collab_editor_keep_mine">Keep mine</string>
     <string name="collab_editor_accept_disk">Use disk version</string>
+    <string name="new_project_random_name">Randomize project name</string>
+    <string name="new_project_random_package">Randomize package name</string>
+    <string name="settings_build_package_mode">Build mode</string>
+    <string name="settings_build_package_mode_desc">How Lua sources are placed inside the APK. Affects artifact layout and obfuscation strength.</string>
+    <string name="settings_build_auto_version">Build helper</string>
+    <string name="settings_build_auto_version_desc">On each build, set the version name to the current date (yyyy.MM.dd), bump the version code by 1, and write both back to settings.json. Off by default.</string>
+    <string name="code_editor_package_mode_hint_in_settings">Build mode (plain encryption / bundled into dex / bundled into so) is now configured in Settings > Build</string>
 </resources>

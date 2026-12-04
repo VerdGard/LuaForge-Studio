@@ -27,8 +27,32 @@ import java.util.Locale
 @Keep
 object RuntimeLog {
 
-    /** 与 LogCatcher 使用同一个日志文件。 */
-    const val LOG_FILE_PATH = "/storage/emulated/0/LuaForge-Studio/luaforge.log"
+    /**
+     * 与 LogCatcher 使用同一个日志文件。
+     *
+     * 1.7.1 起统一收进 `logs/` 子目录下。这里保留常量只是为了兼容既有引用;
+     * 实际写盘走 [logFile],它会在外部目录不可写时回退到应用私有目录
+     * (早期只有硬编码路径,未授权时所有运行时日志直接丢失)。
+     */
+    const val LOG_FILE_PATH = "/storage/emulated/0/LuaForge-Studio/logs/luaforge.log"
+
+    /** 由 [install] 注入,供 [logFile] 解析私有回退目录。 */
+    @Volatile
+    private var appContext: android.content.Context? = null
+
+    /**
+     * 注入应用 Context(幂等)。
+     *
+     * 路径解析统一交给 [LfPaths](与 app 侧 AppPaths 同一套布局):
+     * 外部 `logs/` 可写就用它,否则用 `filesDir/logs`。
+     */
+    @JvmStatic
+    fun install(context: android.content.Context?) {
+        if (context != null) appContext = context.applicationContext
+    }
+
+    /** 当前实际写入的日志文件。 */
+    private fun logFile(): File = File(LfPaths.logFile(appContext))
 
     /** 超过该大小则截断,避免长时间运行导致日志无限增长。 */
     private const val MAX_BYTES = 4L * 1024 * 1024
@@ -148,7 +172,7 @@ object RuntimeLog {
     private fun appendLine(line: String) {
         synchronized(fileLock) {
             try {
-                val file = File(LOG_FILE_PATH)
+                val file = logFile()
                 val parent = file.parentFile
                 if (parent != null && !parent.exists()) {
                     parent.mkdirs()

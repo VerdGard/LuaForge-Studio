@@ -73,7 +73,9 @@ fun CrashLogCard(toast: NonBlockingToastState) {
     var detailText by remember { mutableStateOf("") }
     var showClearConfirm by remember { mutableStateOf(false) }
     // 设置页的卡片一律可折叠(与其它分组一致);默认展开,列表本身就是这块的全部内容
-    var expanded by remember { mutableStateOf(true) }
+    // 默认折叠:崩溃记录是"出问题才看"的诊断信息,不该在正常浏览设置时
+    // 占据一整屏。标题行的图标与计数仍能提示有没有记录。
+    var expanded by remember { mutableStateOf(false) }
 
     suspend fun reload() {
         val loaded = withContext(Dispatchers.IO) { CrashStore.list(context) }

@@ -85,6 +85,9 @@ private object PreferencesKeys {
     val EDITOR_WORD_WRAP_INDEPENDENT = booleanPreferencesKey("editor_word_wrap_independent")
     val EDITOR_WORD_WRAP_PROJECTS = stringPreferencesKey("editor_word_wrap_projects")
 
+    // 【新增】每个项目上次选择的构建类型(JSON: {项目路径: BuildType.name})
+    val BUILD_TYPE_BY_PROJECT = stringPreferencesKey("build_type_by_project")
+
     // 语言设置（使用 DataStore，不再用 SharedPreferences）
     val LANGUAGE_TAG = stringPreferencesKey("language_tag")
 
@@ -110,6 +113,12 @@ private object PreferencesKeys {
 
     // 【新增】构建精简:只把项目声明/引用到的类打进 APK,并剔除与模板重复的类
     val BUILD_SLIM = booleanPreferencesKey("build_slim_enabled")
+
+    // 【新增】构建方式(Lua 载荷藏在哪):enc / dex / so
+    val PACKAGE_MODE = stringPreferencesKey("package_mode")
+
+    // 【新增】构建辅助:构建时按当前日期改写版本名、版本代码 +1 并写回 settings.json
+    val BUILD_AUTO_VERSION = booleanPreferencesKey("build_auto_version")
 
     // 【新增】局域网协同开发
     val COLLAB_ENABLED = booleanPreferencesKey("collab_enabled")
@@ -331,6 +340,23 @@ object SettingsManager {
         // 【新增】构建精简(默认关闭:首次使用者应拿到与旧版完全一致的包)
         val buildSlimEnabled = preferences[PreferencesKeys.BUILD_SLIM] ?: false
 
+        // 【新增】构建方式(默认普通加密:不改变老用户产物的既有形态)
+        val packageMode = com.luaforge.studio.build.PackageMode.fromName(
+            preferences[PreferencesKeys.PACKAGE_MODE]
+        )
+
+        // 【新增】构建辅助(默认关闭)
+        val buildAutoVersion = preferences[PreferencesKeys.BUILD_AUTO_VERSION] ?: false
+
+        // 【新增】每项目上次的构建类型
+        val buildTypeByProject: Map<String, String> = try {
+            val type = object : TypeToken<Map<String, String>>() {}.type
+            Gson().fromJson(preferences[PreferencesKeys.BUILD_TYPE_BY_PROJECT] ?: "{}", type)
+                ?: emptyMap()
+        } catch (_: Exception) {
+            emptyMap()
+        }
+
         // 【新增】加载协同设置
         val collabEnabled = preferences[PreferencesKeys.COLLAB_ENABLED] ?: false
         val collabRole = preferences[PreferencesKeys.COLLAB_ROLE] ?: "HOST"
@@ -390,6 +416,9 @@ object SettingsManager {
                 symbolAutoPair = symbolAutoPair,                    // 【新增】
                 abiTarget = abiTarget,                             // 【新增】
                 buildSlimEnabled = buildSlimEnabled,               // 【新增】
+                packageMode = packageMode,                         // 【新增】
+                buildAutoVersion = buildAutoVersion,               // 【新增】
+                buildTypeByProject = buildTypeByProject,           // 【新增】
                 collabEnabled = collabEnabled,                     // 【新增】
                 collabRole = collabRole,                           // 【新增】
                 collabPort = collabPort,                           // 【新增】
@@ -475,6 +504,10 @@ object SettingsManager {
             preferences[PreferencesKeys.SYMBOL_AUTO_PAIR] = currentSettings.symbolAutoPair
             preferences[PreferencesKeys.ABI_TARGET] = currentSettings.abiTarget.name
             preferences[PreferencesKeys.BUILD_SLIM] = currentSettings.buildSlimEnabled
+            preferences[PreferencesKeys.PACKAGE_MODE] = currentSettings.packageMode.name
+            preferences[PreferencesKeys.BUILD_AUTO_VERSION] = currentSettings.buildAutoVersion
+            preferences[PreferencesKeys.BUILD_TYPE_BY_PROJECT] =
+                Gson().toJson(currentSettings.buildTypeByProject)
 
             // 【新增】保存协同设置
             preferences[PreferencesKeys.COLLAB_ENABLED] = currentSettings.collabEnabled
@@ -504,6 +537,28 @@ object SettingsManager {
     /** 每项目换行状态的规范化键(去掉结尾分隔符,避免同一路径出现两种写法)。 */
     private fun normalizeProjectPath(projectPath: String): String =
         projectPath.trimEnd('/', '\\')
+
+    /**
+     * 读取某项目上次确认的构建类型。
+     *
+     * @return 记录值;没有记录或值非法时返回 null,由调用方决定默认值
+     */
+    fun getBuildType(projectPath: String?): com.luaforge.studio.build.BuildType? {
+        if (projectPath.isNullOrBlank()) return null
+        val name = currentSettings.buildTypeByProject[normalizeProjectPath(projectPath)] ?: return null
+        return com.luaforge.studio.build.BuildType.entries.firstOrNull { it.name == name }
+    }
+
+    /** 记住某项目这次确认的构建类型。 */
+    suspend fun setBuildType(context: Context, projectPath: String?, typeName: String) {
+        if (projectPath.isNullOrBlank()) return
+        val key = normalizeProjectPath(projectPath)
+        updateSettings(
+            currentSettings.copy(
+                buildTypeByProject = currentSettings.buildTypeByProject + (key to typeName)
+            )
+        )
+    }
 
     /**
      * 读取某项目应使用的自动换行状态。
@@ -657,6 +712,28 @@ data class SettingsData(
      * 见 [com.luaforge.studio.build.BuildSlimmer]。
      */
     val buildSlimEnabled: Boolean = false,
+    /**
+     * 构建方式:Lua 载荷以何种形态放进产物。
+     *
+     * 1.7.1 起从构建弹窗移到设置里 —— 它属于"这个项目长期怎么发"的偏好,
+     * 而不是"这一次构建怎么跑"的临时选择。构建弹窗只保留构建类型(调试/发布)。
+     */
+    val packageMode: com.luaforge.studio.build.PackageMode =
+        com.luaforge.studio.build.PackageMode.PLAIN_ENC,
+    /**
+     * 构建辅助:构建时自动改写版本信息。
+     *
+     * 开启后每次构建把版本名写成当天日期(`yyyy.MM.dd`),版本代码在原值 +1,
+     * 并同步写回项目的 `settings.json`。默认关闭 —— 它会修改用户的项目文件。
+     */
+    val buildAutoVersion: Boolean = false,
+    /**
+     * 每个项目上次确认的构建类型(值为 [com.luaforge.studio.build.BuildType] 的 name)。
+     *
+     * 按项目记忆而不是全局记忆:同一个用户常常在不同项目里跑不同的构建类型
+     * (调试某个项目时反复出 Debug 包),全局记忆会让另一个项目"莫名沿用上次的选择"。
+     */
+    val buildTypeByProject: Map<String, String> = emptyMap(),
     /** MCP 前台保活:启用前台服务避免退后台被系统回收 */
     val mcpForegroundKeepAlive: Boolean = false,
     /** MCP 通知栏常驻:保活时显示常驻通知,点击可复制 MCP 地址 */

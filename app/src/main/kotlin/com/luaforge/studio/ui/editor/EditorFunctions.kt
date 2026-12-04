@@ -153,7 +153,7 @@ suspend fun buildProject(
     projectPath: String,
     buildType: BuildType = BuildType.PROJECT_DEFAULT,
     abiTarget: AbiTarget = SettingsManager.currentSettings.abiTarget,
-    packageMode: PackageMode = PackageMode.PLAIN_ENC
+    packageMode: PackageMode = SettingsManager.currentSettings.packageMode
 ): String =
     withContext(Dispatchers.IO) {
         LogCatcher.i("CodeEditScreen", "开始构建项目，路径: $projectPath")
@@ -179,8 +179,18 @@ suspend fun buildProject(
 
         // 提取构建所需参数
         val packageName = settings["package"] as? String ?: "com.example.myapp"
-        val versionName = settings["versionName"] as? String ?: "1.0.0"
-        val versionCode = settings["versionCode"] as? String ?: "1"
+        var versionName = settings["versionName"] as? String ?: "1.0.0"
+        var versionCode = settings["versionCode"] as? String ?: "1"
+
+        // 构建辅助(设置 → 构建):自动把版本名改成当天日期、版本代码 +1,
+        // 并写回 settings.json。默认关闭 —— 它会修改用户的项目文件。
+        if (SettingsManager.currentSettings.buildAutoVersion) {
+            ProjectUtil.autoVersionForBuild(settingsFile, versionName, versionCode, java.util.Date())
+                ?.let { (name, code) ->
+                    versionName = name
+                    versionCode = code
+                }
+        }
 
         // 获取应用名称
         val appName = try {

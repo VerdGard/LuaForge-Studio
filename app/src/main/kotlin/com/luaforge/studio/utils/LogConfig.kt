@@ -9,7 +9,7 @@ import java.util.Locale
 
 data class LogConfigState(
     val isLogEnabled: Boolean = true,
-    val logFilePath: String = "/storage/emulated/0/LuaForge-Studio/luaforge.log",
+    val logFilePath: String = AppPaths.EXTERNAL_ROOT + "/" + AppPaths.LOGS_DIR_NAME + "/" + AppPaths.RUNTIME_LOG_NAME,
     val isLoaded: Boolean = false
 )
 
@@ -24,7 +24,7 @@ class LogConfigRepository(private val context: Context) {
         val isEnabled = sharedPreferences.getBoolean(LOG_ENABLED_KEY, true)
         return LogConfigState(
             isLogEnabled = isEnabled,
-            logFilePath = "/storage/emulated/0/LuaForge-Studio/luaforge.log",
+            logFilePath = AppPaths.EXTERNAL_ROOT + "/" + AppPaths.LOGS_DIR_NAME + "/" + AppPaths.RUNTIME_LOG_NAME,
             isLoaded = true
         )
     }
@@ -41,7 +41,7 @@ class LogConfigRepository(private val context: Context) {
         LogCatcher.updateConfig(
             LogConfigState(
                 isLogEnabled = isEnabled,
-                logFilePath = "/storage/emulated/0/LuaForge-Studio/luaforge.log",
+                logFilePath = AppPaths.EXTERNAL_ROOT + "/" + AppPaths.LOGS_DIR_NAME + "/" + AppPaths.RUNTIME_LOG_NAME,
                 isLoaded = true
             )
         )
@@ -91,38 +91,25 @@ object LogCatcher {
         // 旧实现在每次启动时 truncate,结果:进程崩溃后重启,崩溃现场的日志
         // 恰好被清掉 —— 最需要它的时刻什么都没有。现在改为追加 + 尾部截断
         // (见 truncateIfNeeded),历史由用户主动清空。
+        // 1.7.0 及更早把日志/崩溃/截图散放在容器根下,这里一次性收进 logs/。
+        // 必须在写第一条日志之前做:否则新日志文件先落地,迁移逻辑会因"目标非空"跳过。
+        runCatching { AppPaths.migrateLegacyLayout(context) }
+            .onFailure { android.util.Log.w("LogCatcher", "迁移旧日志布局失败: ${it.message}") }
+
         i("LogCatcher", "日志系统初始化完成(追加模式,不清空历史)")
     }
 
     /**
      * 选定日志文件路径。
      *
-     * 历史写死在 `/storage/emulated/0/LuaForge-Studio/luaforge.log`。该路径在
-     * 用户尚未授予「所有文件访问权限」时**不可写**(Android 11+ 分存储),
-     * 于是所有日志静默丢失 —— 表现正是"日志页一直空"。
-     *
-     * 现在优先用应用私有目录(`filesDir/logs`),它一定可写、卸载即清、且不需要
-     * 任何权限;仅当外部目录确实可写时才继续沿用旧路径,保证与既有
-     * `luaforge.log` 的读取方(MCP `get_logs`、崩溃上报)保持兼容。
+     * 1.7.1 起统一为 `<容器根>/logs/luaforge.log`;外部目录不可写(未授予
+     * 「所有文件访问权限」,Android 11+ 分存储)时,由 [AppPaths] 回退到
+     * `filesDir/logs/luaforge.log` —— 那里一定可写,不会让日志静默丢失。
      *
      * @return 可写的日志文件绝对路径
      */
-    private fun resolveLogFilePath(context: Context): String {
-        val legacy = File(LogFileAccess.LEGACY_LOG_FILE_PATH)
-        val legacyUsable = try {
-            val dir = legacy.parentFile
-            if (dir != null && !dir.exists()) dir.mkdirs()
-            dir != null && dir.exists() && dir.canWrite()
-        } catch (_: Throwable) {
-            false
-        }
-        if (legacyUsable) return legacy.absolutePath
-
-        // 回退到私有目录:一定可用
-        val fallback = LogFileAccess.privateLogFile(context)
-        fallback.parentFile?.mkdirs()
-        return fallback.absolutePath
-    }
+    private fun resolveLogFilePath(context: Context): String =
+        AppPaths.runtimeLogFile(context).absolutePath
 
     /**
      * 清空日志文件内容
@@ -329,8 +316,14 @@ object LogCatcher {
  */
 object LogFileAccess {
 
-    /** 传统日志路径(需要外部存储写权限)。 */
-    const val LEGACY_LOG_FILE_PATH = "/storage/emulated/0/LuaForge-Studio/luaforge.log"
+    /**
+     * 1.7.0 及更早的日志路径(容器根下,无 `logs/` 层级)。
+     *
+     * 只用于**迁移与只读兼容**:启动时 [AppPaths.migrateLegacyLayout] 会把它搬到
+     * `logs/luaforge.log`;搬迁失败(权限不足/文件被占用)时读取方仍会看这里,
+     * 免得历史现场直接消失。
+     */
+    const val LEGACY_LOG_FILE_PATH = AppPaths.EXTERNAL_ROOT + "/" + AppPaths.RUNTIME_LOG_NAME
 
     /**
      * 当前生效的日志路径。
@@ -344,7 +337,7 @@ object LogFileAccess {
 
     /** 应用私有目录下的日志文件(一定可写,无需任何权限)。 */
     fun privateLogFile(context: android.content.Context): File =
-        File(File(context.filesDir, "logs"), "luaforge.log")
+        File(File(context.filesDir, AppPaths.LOGS_DIR_NAME), AppPaths.RUNTIME_LOG_NAME)
 
     /**
      * 当前实际使用的日志文件。
@@ -352,16 +345,8 @@ object LogFileAccess {
      * 解析顺序:外部路径可写 -> 用它;否则用私有目录。与 [LogCatcher] 的选择
      * 保持一致,避免"写在一处、读在另一处"。
      */
-    fun activeLogFile(context: android.content.Context): File {
-        val legacy = File(LEGACY_LOG_FILE_PATH)
-        val legacyUsable = try {
-            val dir = legacy.parentFile
-            dir != null && dir.exists() && dir.canWrite()
-        } catch (_: Throwable) {
-            false
-        }
-        return if (legacyUsable) legacy else privateLogFile(context)
-    }
+    fun activeLogFile(context: android.content.Context): File =
+        AppPaths.runtimeLogFile(context)
 
     /**
      * 找出当前**存在且有内容**的日志文件。
@@ -375,7 +360,11 @@ object LogFileAccess {
         val files = mutableListOf(File(LEGACY_LOG_FILE_PATH))
         try {
             val ctx = context ?: currentAppContext
-            if (ctx != null) files.add(privateLogFile(ctx))
+            if (ctx != null) {
+                // 新位置优先:logs/luaforge.log(或其私有回退)
+                files.add(0, AppPaths.runtimeLogFile(ctx))
+                files.add(privateLogFile(ctx))
+            }
         } catch (_: Throwable) {
         }
         return files.firstOrNull { it.exists() && it.length() > 0 }
@@ -417,7 +406,10 @@ object LogFileAccess {
         val out = mutableListOf(File(LEGACY_LOG_FILE_PATH))
         try {
             val ctx = currentAppContext
-            if (ctx != null) out.add(privateLogFile(ctx))
+            if (ctx != null) {
+                out.add(0, AppPaths.runtimeLogFile(ctx))
+                out.add(privateLogFile(ctx))
+            }
         } catch (_: Throwable) {
         }
         return out

@@ -1,6 +1,7 @@
 package com.luaforge.studio.ui.crash
 
 import android.content.Context
+import com.luaforge.studio.utils.AppPaths
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -39,7 +40,7 @@ data class CrashEntry(
  *
  * ## 两个目录
  *
- * 外部目录(`LuaForge-Studio/crash/`)与私有目录(`filesDir/crash/`)都可能有用。
+ * 外部目录(`<容器根>/logs/crash/`)与私有目录(`filesDir/logs/crash/`)都可能有用。
  * 历史遗留:早期外部不可写时崩在私有目录,授权后新记录落到外部。读取合并两处,
  * 删除也两处一起清,避免"删了还在"。
  */
@@ -123,11 +124,16 @@ object CrashStore {
 
     /** 全部候选目录(外部优先,私有兜底);只返回真实存在的。 */
     private fun candidateDirs(context: Context): List<File> {
-        val out = ArrayList<File>(2)
-        val external = File(CrashRecorder.EXTERNAL_CRASH_DIR)
-        if (external.isDirectory) out.add(external)
-        val private = CrashRecorder.privateCrashDir(context)
-        if (private.isDirectory && private.absolutePath != external.absolutePath) out.add(private)
+        val out = ArrayList<File>(3)
+        // 1) 新位置(外部优先,AppPaths 已做可写性降级)
+        val current = CrashRecorder.crashDir(context)
+        if (current.isDirectory) out.add(current)
+        // 2) 私有回退目录(外部不可写时新记录会落这里)
+        val priv = CrashRecorder.privateCrashDir(context)
+        if (priv.isDirectory && out.none { it.absolutePath == priv.absolutePath }) out.add(priv)
+        // 3) 1.7.0 的旧目录:迁移失败时仍要让用户看得到历史崩溃
+        val legacy = AppPaths.legacyCrashDir()
+        if (legacy.isDirectory && out.none { it.absolutePath == legacy.absolutePath }) out.add(legacy)
         return out
     }
 

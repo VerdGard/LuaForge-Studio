@@ -23,10 +23,23 @@ local MyBottomSheetDialog = require "MyBottomSheetDialog"
 local loadlayout = require "loadlayout"
 local loadlayout2 = require "loadlayout2"
 
+-- 日志路径:优先问运行时(core 的 LfPaths 会按可写性选择外部/私有目录),
+-- 类不存在(脚本被拷到其它运行时)时退回约定的默认路径。
+local function resolveLogPath()
+  local ok, paths = pcall(function()
+    return luajava.bindClass("com.luaforge.studio.utils.LfPaths")
+  end)
+  if ok and paths ~= nil then
+    local ok2, p = pcall(function() return paths.logFile(activity) end)
+    if ok2 and type(p) == "string" and p ~= "" then return p end
+  end
+  return "/storage/emulated/0/LuaForge-Studio/logs/luaforge.log"
+end
+
 -- 统一日志出口:由本函数补 [Layouthelper] 标签,调用方只传正文,
 -- 避免调用方再拼标签导致 "[Layouthelper] [Layouthelper]" 双前缀
 local function logLine(level, msg)
-  local logPath = "/storage/emulated/0/LuaForge-Studio/luaforge.log"
+  local logPath = resolveLogPath()
   local file = io.open(logPath, "a+")
   if file then
     file:write(string.format("[%s] [%s] [Layouthelper] %s\n", os.date("%Y-%m-%d %H:%M:%S"), level, tostring(msg)))

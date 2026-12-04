@@ -236,7 +236,9 @@ class EditorViewModel : ViewModel(), CompletionDataManager.OnCompletionDataListe
             "EditorViewModel",
             "onCompletionDataLoaded 被调用，classMap=${classMap?.size}, baseMap=${baseMap?.size}, androidClasses=${androidClasses?.size}"
         )
-        updateAllEditorsCompletionData(classMap, baseMap, androidClasses)
+        // 先把界面状态收尾再做重活:updateAllEditorsCompletionData 会遍历所有
+        // 编辑器实例,一旦某个实例抛异常,后面的状态复位就被跳过,
+        // 进度条会一直转下去。这里用 try/finally 保证"无论如何都复位"。
         viewModelScope.launch(KotlinDispatchers.Main) {
             completionDataLoaded = true
             isCompletionDataLoading = false
@@ -245,6 +247,11 @@ class EditorViewModel : ViewModel(), CompletionDataManager.OnCompletionDataListe
                 "EditorViewModel",
                 "设置 completionDataLoaded=true, isCompletionDataLoading=false"
             )
+        }
+        try {
+            updateAllEditorsCompletionData(classMap, baseMap, androidClasses)
+        } catch (e: Exception) {
+            LogCatcher.e("EditorViewModel", "应用补全数据失败(状态已复位,不影响编辑)", e)
         }
     }
 

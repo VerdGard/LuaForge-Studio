@@ -7,6 +7,7 @@ import com.luaforge.studio.langs.lua.tools.CompleteHashmapUtils
 import com.luaforge.studio.langs.lua.tools.PackageUtil
 import com.luaforge.studio.utils.LogCatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -16,6 +17,14 @@ import kotlinx.coroutines.yield
 import kotlin.system.measureTimeMillis
 
 object CompletionDataManager {
+
+    /**
+     * 补全数据整体加载的超时时间。
+     *
+     * 60s 是"慢设备 + 首次冷启动 + 大 dex"仍能完成的上限;超过它基本可以认定
+     * 卡住了,继续等只会让界面一直显示进度条。超时按失败处理,用户仍可编辑。
+     */
+    private const val COMPLETION_LOAD_TIMEOUT_MS = 60_000L
 
     private var isInitialized = false
     private var isInitializing = false
@@ -70,8 +79,21 @@ object CompletionDataManager {
 
     fun initialize(context: Context) {
         synchronized(loadLock) {
-            if (isInitialized || isInitializing) {
-                LogCatcher.i("CompletionDataManager", "初始化已在进行或已完成，跳过")
+            if (isInitialized) {
+                LogCatcher.i("CompletionDataManager", "初始化已完成，跳过")
+                return
+            }
+            if (isInitializing) {
+                // 关键:正在初始化时**不能**直接 return。
+                // 早期版本在这里 return,而通知只在加载结束那一刻发一次,于是
+                // "加载进行中才注册的监听器"永远收不到 onCompletionDataLoaded /
+                // onCompletionDataLoadFailed —— 对应的进度状态保持 true,
+                // 界面上的进度条就再也收不回去(表现为"进度条偶尔不消失")。
+                // 现在把新监听器挂到 listeners 上即可:加载结束时的广播会带上它。
+                LogCatcher.i(
+                    "CompletionDataManager",
+                    "初始化已在进行，新监听器将在完成时一并收到通知(当前 ${listeners.size} 个)"
+                )
                 return
             }
 
@@ -83,56 +105,72 @@ object CompletionDataManager {
         initializationScope.launch {
             LogCatcher.i("CompletionDataManager", "协程已启动")
             try {
-                // 步骤1：加载 classMap
-                notifyProgress(0.0f)
-                LogCatcher.i("CompletionDataManager", "步骤1: 加载 classMap - 开始")
-                val classMapLoadTime = measureTimeMillis {
-                    _completionClassMap = loadClassMap(context)
-                }
-                LogCatcher.i("CompletionDataManager", "classMap 加载完成，大小: ${_completionClassMap?.size}，耗时: ${classMapLoadTime}ms")
-                notifyProgress(0.33f)
-
-                yield()
-
-                // 步骤2：提取 androidClasses
-                LogCatcher.i("CompletionDataManager", "步骤2: 提取 androidClasses - 开始")
-                val androidClassesExtractTime = measureTimeMillis {
-                    _androidClasses = extractAndroidClassNames(_completionClassMap)
-                }
-                LogCatcher.i("CompletionDataManager", "androidClasses 提取完成，大小: ${_androidClasses?.size}，耗时: ${androidClassesExtractTime}ms")
-                notifyProgress(0.5f)
-
-                yield()
-
-                // 步骤3：加载 baseMap
-                LogCatcher.i("CompletionDataManager", "步骤3: 加载 baseMap - 开始")
-                val baseMapLoadTime = measureTimeMillis {
-                    _completionBaseMap = loadBaseMap(context, _androidClasses) { scanProgress ->
-                        // scanProgress 是 0..1 表示扫描阶段的进度，映射到总进度的 0.5..1.0 区间
-                        notifyProgress(0.5f + scanProgress * 0.5f)
+                // 整体超时兜底:补全数据是"锦上添花"的能力,不能因为某一步卡住
+                // (例如扫描 dex 时被系统限流)就让界面进度条永不消失。
+                // 超时后按失败处理,监听器会收到 onCompletionDataLoadFailed。
+                withTimeoutOrNull(COMPLETION_LOAD_TIMEOUT_MS) {
+                    // 步骤1：加载 classMap
+                    notifyProgress(0.0f)
+                    LogCatcher.i("CompletionDataManager", "步骤1: 加载 classMap - 开始")
+                    val classMapLoadTime = measureTimeMillis {
+                        _completionClassMap = loadClassMap(context)
                     }
-                }
-                LogCatcher.i("CompletionDataManager", "baseMap 加载完成，大小: ${_completionBaseMap?.size}，耗时: ${baseMapLoadTime}ms")
-                notifyProgress(1.0f)
+                    LogCatcher.i("CompletionDataManager", "classMap 加载完成，大小: ${_completionClassMap?.size}，耗时: ${classMapLoadTime}ms")
+                    notifyProgress(0.33f)
 
-                isInitialized = true
-                isInitializing = false
-                LogCatcher.i("CompletionDataManager", "初始化成功，准备通知 ${listeners.size} 个监听器")
+                    yield()
 
-                synchronized(listeners) {
-                    listeners.forEach { listener ->
-                        try {
-                            listener.onCompletionDataLoaded(
-                                _completionClassMap,
-                                _completionBaseMap,
-                                _androidClasses
-                            )
-                        } catch (e: Exception) {
-                            LogCatcher.e("CompletionDataManager", "通知监听器时发生异常", e)
+                    // 步骤2：提取 androidClasses
+                    LogCatcher.i("CompletionDataManager", "步骤2: 提取 androidClasses - 开始")
+                    val androidClassesExtractTime = measureTimeMillis {
+                        _androidClasses = extractAndroidClassNames(_completionClassMap)
+                    }
+                    LogCatcher.i("CompletionDataManager", "androidClasses 提取完成，大小: ${_androidClasses?.size}，耗时: ${androidClassesExtractTime}ms")
+                    notifyProgress(0.5f)
+
+                    yield()
+
+                    // 步骤3：加载 baseMap
+                    LogCatcher.i("CompletionDataManager", "步骤3: 加载 baseMap - 开始")
+                    val baseMapLoadTime = measureTimeMillis {
+                        _completionBaseMap = loadBaseMap(context, _androidClasses) { scanProgress ->
+                            // scanProgress 是 0..1 表示扫描阶段的进度，映射到总进度的 0.5..1.0 区间
+                            notifyProgress(0.5f + scanProgress * 0.5f)
+                        }
+                    }
+                    LogCatcher.i("CompletionDataManager", "baseMap 加载完成，大小: ${_completionBaseMap?.size}，耗时: ${baseMapLoadTime}ms")
+                    notifyProgress(1.0f)
+
+                    isInitialized = true
+                    isInitializing = false
+                    LogCatcher.i("CompletionDataManager", "初始化成功，准备通知 ${listeners.size} 个监听器")
+
+                    synchronized(listeners) {
+                        listeners.forEach { listener ->
+                            try {
+                                listener.onCompletionDataLoaded(
+                                    _completionClassMap,
+                                    _completionBaseMap,
+                                    _androidClasses
+                                )
+                            } catch (e: Exception) {
+                                LogCatcher.e("CompletionDataManager", "通知监听器时发生异常", e)
+                            }
+                        }
+                    }
+                    LogCatcher.i("CompletionDataManager", "所有监听器通知完成")
+                } ?: run {
+                    isInitializing = false
+                    LogCatcher.w(
+                        "CompletionDataManager",
+                        "补全数据加载超时(${COMPLETION_LOAD_TIMEOUT_MS}ms),按失败处理"
+                    )
+                    synchronized(listeners) {
+                        listeners.forEach { listener ->
+                            runCatching { listener.onCompletionDataLoadFailed("加载超时") }
                         }
                     }
                 }
-                LogCatcher.i("CompletionDataManager", "所有监听器通知完成")
             } catch (e: Exception) {
                 isInitializing = false
                 LogCatcher.e("CompletionDataManager", "初始化异常: ${e.message}", e)

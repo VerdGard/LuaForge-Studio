@@ -6,9 +6,9 @@ import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,8 +33,8 @@ import androidx.compose.material.icons.automirrored.filled.Comment
 import androidx.compose.material.icons.automirrored.filled.FormatIndentIncrease
 import androidx.compose.material.icons.automirrored.filled.MergeType
 import androidx.compose.material.icons.automirrored.filled.TextSnippet
-import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ColorLens
@@ -42,9 +42,10 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DataArray
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.EventRepeat
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Functions
 import androidx.compose.material.icons.filled.Highlight
@@ -71,16 +72,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -97,16 +98,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.res.ResourcesCompat
 import com.luaforge.studio.R
+import com.luaforge.studio.build.PackageMode
 import com.luaforge.studio.ui.components.AppIconGrid
+import com.luaforge.studio.ui.components.CapsuleSegmentedWithDescription
+import com.luaforge.studio.ui.components.ColorPickerDialog
 import com.luaforge.studio.ui.components.FilePickerDialog
 import com.luaforge.studio.ui.components.SelectionMode
-import com.luaforge.studio.ui.components.ColorPickerDialog
 import com.luaforge.studio.ui.components.tvFocusHighlight
+import com.luaforge.studio.ui.editor.packageModeDescription
+import com.luaforge.studio.ui.editor.packageModeLabel
 import com.luaforge.studio.ui.theme.ThemeType
 import com.luaforge.studio.utils.IconManager
 import com.luaforge.studio.utils.NonBlockingToastState
-import kotlinx.coroutines.launch
 import java.io.File
+import kotlinx.coroutines.launch
 
 @Composable
 fun ColorPreviewChip(
@@ -1450,10 +1455,81 @@ Column(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
-                        AbiTargetNavBar(
-                            selected = currentSettingsState.abiTarget,
-                            onSelect = { target ->
-                                updateSettingsWithSave(currentSettingsState.copy(abiTarget = target))
+                        // 架构与构建方式都用胶囊分段:两者都是"在固定几个档位里选一个",
+                        // 胶囊比一排卡片更紧凑,也不会让设置页出现两种风格的选择控件。
+                        CapsuleSegmentedWithDescription(
+                            labels = AbiTarget.entries.map { abiTargetLabel(it) },
+                            descriptions = AbiTarget.entries.map { abiTargetDescription(it) },
+                            selectedIndex = AbiTarget.entries.indexOf(currentSettingsState.abiTarget),
+                            onSelect = { idx ->
+                                updateSettingsWithSave(
+                                    currentSettingsState.copy(abiTarget = AbiTarget.entries[idx])
+                                )
+                            }
+                        )
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 4.dp),
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
+                        )
+
+                        Text(
+                            text = stringResource(R.string.settings_build_package_mode),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+
+                        Text(
+                            text = stringResource(R.string.settings_build_package_mode_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        CapsuleSegmentedWithDescription(
+                            labels = PackageMode.selectable.map { packageModeLabel(it) },
+                            descriptions = PackageMode.selectable.map { packageModeDescription(it) },
+                            selectedIndex = PackageMode.selectable.indexOf(currentSettingsState.packageMode),
+                            onSelect = { idx ->
+                                updateSettingsWithSave(
+                                    currentSettingsState.copy(packageMode = PackageMode.selectable[idx])
+                                )
+                            }
+                        )
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 4.dp),
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
+                        )
+
+                        SettingsListItem(
+                            title = stringResource(R.string.settings_build_auto_version),
+                            subtitle = stringResource(R.string.settings_build_auto_version_desc),
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Filled.EventRepeat,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            trailingContent = {
+                                Switch(
+                                    checked = currentSettingsState.buildAutoVersion,
+                                    onCheckedChange = { enabled ->
+                                        updateSettingsWithSave(
+                                            currentSettingsState.copy(buildAutoVersion = enabled)
+                                        )
+                                    }
+                                )
+                            },
+                            onClick = {
+                                updateSettingsWithSave(
+                                    currentSettingsState.copy(
+                                        buildAutoVersion = !currentSettingsState.buildAutoVersion
+                                    )
+                                )
                             }
                         )
                     }

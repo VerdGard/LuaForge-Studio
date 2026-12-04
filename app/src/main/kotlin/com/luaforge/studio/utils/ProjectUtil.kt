@@ -99,6 +99,71 @@ object ProjectUtil {
         }
     }
 
+    /** 随机名称/包名用的字母表(只取小写字母,避免大小写混排造成的观感差异)。 */
+    private const val RANDOM_ALPHABET = "abcdefghijklmnopqrstuvwxyz"
+
+    /**
+     * 生成一个随机项目名称:从 26 个字母中取 4~6 个。
+     *
+     * 「首字母 + 其余小写」而不是纯随机大小写,是为了让它看起来像个名字而不是
+     * base64 片段;也能直接通过 [isValidPackageName] 的段规则。
+     *
+     * @param length 指定长度(4..6);不传则随机
+     */
+    fun generateRandomProjectName(length: Int = 0): String {
+        val len = if (length in 4..6) length else (4..6).random()
+        val sb = StringBuilder(len)
+        repeat(len) { sb.append(RANDOM_ALPHABET.random()) }
+        // 首字母大写:更像项目名,同时不影响包名生成(那里会 lower)
+        return sb.replace(0, 1, sb[0].uppercaseChar().toString()).toString()
+    }
+
+    /**
+     * 生成一个随机包名:`com.<4~6 个字母>.<4~6 个字母>`。
+     *
+     * 两段长度各自独立随机,与用户要求的格式一致。
+     */
+    fun generateRandomPackageName(): String {
+        fun seg() = (4..6).random()
+            .let { n -> buildString { repeat(n) { append(RANDOM_ALPHABET.random()) } } }
+        return "com." + seg() + "." + seg()
+    }
+
+    /**
+     * 构建辅助:把版本名改成当天日期(`yyyy.MM.dd`),版本代码在原值上 +1。
+     *
+     * ## 行为
+     *
+     * - 版本名**覆盖**为构建当天日期,不做递增 —— 用户要的是"这个包是哪天的";
+     * - 版本代码必须递增,否则 Android 拒绝覆盖安装;非数字或缺失时从 1 起算;
+     * - 结果**写回** `settings.json`,所以下一次构建是在这次的基础上再 +1,
+     *   而不是每次都从同一个旧值加一(否则永远装不上覆盖包);
+     * - 写回失败不影响本次构建 —— 版本号已经拿到了,只是下次不会递增。
+     *
+     * @return 生效的 (versionName, versionCode);失败时返回 null,调用方沿用原值
+     */
+    fun autoVersionForBuild(
+        settingsFile: File,
+        currentName: String,
+        currentCode: String,
+        now: java.util.Date = java.util.Date()
+    ): Pair<String, String>? {
+        val dateName = java.text.SimpleDateFormat("yyyy.MM.dd", java.util.Locale.US).format(now)
+        val nextCode = ((currentCode.toIntOrNull() ?: 0) + 1).coerceAtLeast(1).toString()
+
+        try {
+            val jsonMap = JsonUtil.parseObject(settingsFile.readText()).toMutableMap()
+            jsonMap["versionName"] = dateName
+            jsonMap["versionCode"] = nextCode
+            settingsFile.writeText(org.json.JSONObject(jsonMap).toString(4))
+        } catch (e: Exception) {
+            LogCatcher.e("ProjectUtil", "写回自动版本号失败(本次构建仍使用新版本号)", e)
+        }
+        // 记录一次便于排查"为什么商店里的版本号是这个"
+        LogCatcher.i("ProjectUtil", "构建辅助:版本 $currentName($currentCode) → $dateName($nextCode)")
+        return dateName to nextCode
+    }
+
     /**
      * 验证包名格式
      */

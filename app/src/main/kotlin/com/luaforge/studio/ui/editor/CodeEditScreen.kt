@@ -50,7 +50,6 @@ import com.androlua.LuaActivity
 import com.luaforge.studio.ProjectItem
 import com.luaforge.studio.R
 import com.luaforge.studio.build.BuildType
-import com.luaforge.studio.build.PackageMode
 import com.luaforge.studio.files.FileTree
 import com.luaforge.studio.ui.analyse.AnalyseScreen
 import com.luaforge.studio.ui.attribute.AttributeScreen
@@ -77,6 +76,14 @@ sealed class OverlayScreen {
     data class JAVA_API(val initialClass: String? = null) : OverlayScreen()
     object ATTRIBUTE : OverlayScreen()
 }
+
+/**
+ * 进度条最多显示的时长。
+ *
+ * 30s 覆盖了构建(慢设备上打包 + 签名)之外的常规操作(保存、编译单文件、备份);
+ * 超过它仍显示同一条进度,基本可以认定是状态没被复位,宁可先收起也不要一直转。
+ */
+private const val PROGRESS_MAX_MS = 30_000L
 
 @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -305,14 +312,17 @@ fun CodeEditScreen(
         }
     }
 
-    // 执行构建;构建类型与打包方式由对话框选择后传入
-    val runBuild: (BuildType, PackageMode) -> Unit = { buildType, packageMode ->
+    // 执行构建。构建类型由对话框选择;构建方式(包形态)与目标架构属于项目的
+    // 长期偏好,统一从设置读,不再每次构建都问一遍。
+    val runBuild: (BuildType) -> Unit = { buildType ->
         scope.launch {
             viewModel.saveAllFilesSilently()
+            // 记住这次的选择:下次打开本项目仍是它(按项目独立记忆)
+            SettingsManager.setBuildType(context, projectPath, buildType.name)
             isBuilding = true
             val result = try {
                 this.async<String>(Dispatchers.IO) {
-                    buildProject(context, projectPath, buildType, packageMode = packageMode)
+                    buildProject(context, projectPath, buildType)
                 }.await()
             } catch (e: Exception) {
                 LogCatcher.e("CodeEditScreen", "构建协程异常", e)
@@ -675,10 +685,14 @@ fun CodeEditScreen(
                             // 构建类型选择对话框
                             BuildTypeDialog(
                                 showBuildTypeDialog = showBuildTypeDialog,
+                                // 上次为该项目选的类型;首次构建时由对话框回退到默认值
+                                initialType = remember(projectPath, showBuildTypeDialog) {
+                                    SettingsManager.getBuildType(projectPath)
+                                },
                                 onDismiss = { showBuildTypeDialog = false },
-                                onConfirm = { buildType, packageMode ->
+                                onConfirm = { buildType ->
                                     showBuildTypeDialog = false
-                                    runBuild(buildType, packageMode)
+                                    runBuild(buildType)
                                 }
                             )
 
@@ -969,8 +983,34 @@ fun EditorContent(
     val completionProgress by remember { derivedStateOf { viewModel.completionDataProgress } }
 
     Column(modifier = modifier) {
-        val showProgressBar =
-            showInitialLoader || isBuilding || isAutoSaving || isCompilingFile || isCompletionLoading || isBackingUp
+        // 进度条是"不确定"指示器(无限循环),一旦某个标志卡住就再也收不回去 ——
+        // 这正是"进度条偶尔不消失"的成因。除了在源头修掉卡住的状态(isCompletionDataLoading
+        // 之前会在初始化中途注册监听器时永久为 true),这里再加一道 UI 兜底:
+        // 任何单一路由持续超过 PROGRESS_MAX_MS 就强制收起,并在日志里留一条记录,
+        // 保证界面不会长期挂着一个转动的进度条。
+        var forcedHide by remember { mutableStateOf(false) }
+
+        val routeFlags = listOf(
+            "initial" to showInitialLoader,
+            "build" to isBuilding,
+            "autosave" to isAutoSaving,
+            "compile" to isCompilingFile,
+            "completion" to isCompletionLoading,
+            "backup" to isBackingUp
+        )
+        val activeRoute = routeFlags.firstOrNull { it.second }?.first
+
+        LaunchedEffect(activeRoute) {
+            forcedHide = false
+            if (activeRoute != null) {
+                delay(PROGRESS_MAX_MS)
+                // 仍然处于同一条路由上 → 判定为卡住
+                forcedHide = true
+                LogCatcher.w("CodeEditScreen", "进度条超时强制收起,卡住的阶段: $activeRoute")
+            }
+        }
+
+        val showProgressBar = activeRoute != null && !forcedHide
         AnimatedVisibility(visible = showProgressBar) {
             // 始终显示不确定进度条（无限循环）
             LinearProgressIndicator(
