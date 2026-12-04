@@ -68,7 +68,7 @@ object AppPaths {
      */
     @JvmStatic
     fun logsDir(context: Context): File =
-        resolve(File(externalLogsDir), File(context.filesDir, LOGS_DIR_NAME))
+        resolve(externalLogsDir, File(context.filesDir, LOGS_DIR_NAME))
 
     /** 构建过程日志目录。 */
     @JvmStatic

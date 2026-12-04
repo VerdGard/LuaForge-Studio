@@ -67,7 +67,7 @@ object LfPaths {
             false
         }
         if (usable || context == null) return ext
-        val fallback = File(File(context.filesDir, LOGS), "")
+        val fallback = File(context.filesDir, LOGS)
         if (!fallback.exists()) fallback.mkdirs()
         return fallback
     }

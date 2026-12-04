@@ -18,6 +18,7 @@ import com.luaforge.studio.utils.ConsoleUtil
 import com.luaforge.studio.utils.JsonUtil
 import com.luaforge.studio.utils.LogCatcher
 import com.luaforge.studio.utils.NonBlockingToastState
+import com.luaforge.studio.utils.ProjectUtil
 import com.luajava.LuaState
 import com.luajava.LuaStateFactory
 import kotlinx.coroutines.CoroutineScope
@@ -185,7 +186,7 @@ suspend fun buildProject(
         // 构建辅助(设置 → 构建):自动把版本名改成当天日期、版本代码 +1,
         // 并写回 settings.json。默认关闭 —— 它会修改用户的项目文件。
         if (SettingsManager.currentSettings.buildAutoVersion) {
-            ProjectUtil.autoVersionForBuild(settingsFile, versionName, versionCode, java.util.Date())
+            ProjectUtil.autoVersionForBuild(settingsFile, versionName, versionCode, Date())
                 ?.let { (name, code) ->
                     versionName = name
                     versionCode = code
