@@ -1149,7 +1149,7 @@ fun CompactUtilCard(
  *
  * Material Icons 里的 `Refresh` / `Autorenew` 是**单圈 + 单个箭头**的样式,
  * 与本项目其它地方的"重新加载"视觉不一致;而自定义矢量图需要额外的
- * `drawable/*.xml`。这里用 Compose `Canvas` 直接画两个对称的半圆 + 三角箭头,
+ * `drawable` 下的 XML 矢量图。这里用 Compose `Canvas` 直接画两个对称的半圆 + 三角箭头,
  * 好处是:随主题色走(`MaterialTheme.colorScheme.primary`)、缩放不失真、
  * 不增加资源文件。
  *

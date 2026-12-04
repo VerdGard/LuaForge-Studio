@@ -13,7 +13,7 @@ import java.io.File
  * core 自己与随包 Lua 脚本都需要知道:
  *
  * - 运行日志写哪儿(`RuntimeLog`);
- * - 布局属性告警追加到哪个文件(`loadlayout.lua`、`layouthelper/*.lua`);
+ * - 布局属性告警追加到哪个文件(`loadlayout.lua` 与 `layouthelper` 下的脚本);
  * - 崩溃记录放哪儿。
  *
  * 因此这里提供一份**最小**实现,目录布局与 app 侧 `AppPaths` 保持一致:
