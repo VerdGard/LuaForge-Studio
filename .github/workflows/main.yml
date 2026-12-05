@@ -51,6 +51,12 @@ jobs:
     - name: Decode keystore
       run: echo "${{ secrets.SIGNING_KEY_BASE64 }}" | base64 -d > ${{ runner.temp }}/star.jks
 
+    # 单元测试独立成一步:失败时一眼看出是"测试挂了"还是"编译挂了",
+    # 不必翻完整构建日志。这些测试都是纯 JVM 逻辑(加密往返、ZIP 打包、
+    # 枚举解析、schema 构造),跑完只要十几秒。
+    - name: Unit tests
+      run: ./gradlew testReleaseUnitTest --console=plain
+
     - name: Build Signed Release APK
       run: |
         ./gradlew assembleRelease \
