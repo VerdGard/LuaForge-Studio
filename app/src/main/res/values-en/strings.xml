@@ -473,7 +473,7 @@
     <string name="attribute_save_failed">Save failed: %s</string>
     <string name="attribute_build_options">Build options</string>
     <string name="attribute_encrypt_build">Lua code encryption</string>
-    <string name="attribute_merge_dex">Third-party library merge</string>
+    <string name="attribute_merge_dex">Third-party library merge (resources)</string>
     <string name="attribute_skip_compile_title">Skip compile</string>
     <string name="attribute_skip_compile_hint">Selected files stay in plaintext and are not encrypted when building</string>
     <string name="attribute_skip_compile_add">Add file</string>
@@ -794,4 +794,5 @@
     <string name="editor_mode_preview">Preview</string>
     <string name="editor_mode_edit">Edit</string>
     <string name="code_editor_build_type_follow">Project</string>
+    <string name="attribute_merge_dex_desc">Merge libs/*.dex into classes*.dex and promote lib/<abi>/*.so to the APK root lib/. When off, they stay in assets and are copied to private storage at runtime.</string>
 </resources>

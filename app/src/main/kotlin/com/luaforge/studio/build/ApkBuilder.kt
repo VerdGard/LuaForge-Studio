@@ -1285,14 +1285,22 @@ class ApkBuilder {
                 }
                 // ---------------------------------------------------------
 
-                // 9.5 合并 libs/*.dex 至 APK 根 classes*.dex（构建选项关闭时跳过）
-                stepNanos = BuildLogger.stepBegin(blog, "75 合并 libs dex 到 APK 根", "mergeDex=$mergeDexEnabled")
+                // 9.5 资源合并:把项目的类库与原生库并入主包
+                //
+                // 两件事一起做,因为它们是同一个问题的两面 —— 项目侧的依赖
+                // (libs/*.dex、lib/<abi>/*.so)原本都被塞在 assets 里,运行时
+                // 需要"先复制到私有目录再加载",既慢又容易踩路径坑。
+                // 现在统一提升到 APK 该在的位置:
+                //   libs/*.dex      -> 根级 classes*.dex(交给 ART 直接加载)
+                //   lib/<abi>/*.so  -> 根级 lib/<abi>/(交给系统 linker 直接加载)
+                stepNanos = BuildLogger.stepBegin(blog, "75 资源合并到主包", "merge=$mergeDexEnabled")
                 if (mergeDexEnabled) {
                     mergeLibsDexToApkRoot(assetsDir, workDir)
+                    mergeProjectSoToApkRoot(assetsDir, workDir, abiTarget)
                 } else {
-                    LogCatcher.i("ApkBuilder", "构建选项已关闭合并 libs dex，保留 assets/libs/*.dex")
+                    LogCatcher.i("ApkBuilder", "构建选项已关闭资源合并，保留 assets/libs 与 assets/lib")
                 }
-                BuildLogger.stepEnd(blog, "75 合并 libs dex 到 APK 根", stepNanos)
+                BuildLogger.stepEnd(blog, "75 资源合并到主包", stepNanos)
 
                 // 10. 删除已存在的输出文件
                 val outputFile = File(outputPath)
@@ -2796,6 +2804,111 @@ class ApkBuilder {
             }
 
             LogCatcher.i("ApkBuilder", "已合并 ${dexFiles.size} 个 libs/*.dex 至 APK 根")
+        }
+
+        /**
+         * 把项目 `lib/<abi>/*.so` 提升到 APK 根级 `lib/<abi>/`。
+         *
+         * ## 为什么必须提升
+         *
+         * Android 只把**根级** `lib/<abi>/` 当作原生库目录,`System.loadLibrary`
+         * 与 `dlopen("libX.so")` 都只在那里找。项目文件是被整目录复制进
+         * `assets/` 的,所以 `lib/arm64-v8a/libfoo.so` 原本落在
+         * `assets/lib/arm64-v8a/` —— 那在 APK 里只是一段普通资源,
+         * 系统不会把它解压到可加载位置。
+         *
+         * 老路径靠运行时把文件复制到私有目录再 `dlopen` 全路径来绕开这个限制,
+         * 代价是:每个 so 多占一份磁盘、首次加载慢、Android 10+ 对可写目录
+         * 加载 .so 还有额外限制。提升到根级后由 linker 直接接管。
+         *
+         * ## 冲突处理
+         *
+         * 模板(core.apk)里已有同名 so 时**以项目为准**:项目要替换某个原生库
+         * 是合法需求,而合并顺序决定了后者覆盖。
+         *
+         * @param abiTarget 仅提升目标架构的目录,与 [applyAbiFilter] 保持一致
+         */
+        private fun mergeProjectSoToApkRoot(
+            assetsDir: File,
+            workDir: File,
+            abiTarget: AbiTarget
+        ) {
+            val assetsLibRoot = File(assetsDir, "lib")
+            if (!assetsLibRoot.isDirectory) {
+                LogCatcher.i("ApkBuilder", "项目无 lib/ 目录,跳过原生库合并")
+                return
+            }
+
+            // 与 APK 根保持一致的 ABI 过滤:目标架构之外的 so 不该被打进产物,
+            // 否则通用版/单架构版的体积差异会变得不可预期。
+            val allowedAbis = when (abiTarget) {
+                AbiTarget.UNIVERSAL -> listOf("arm64-v8a", "armeabi-v7a")
+                AbiTarget.ARM64 -> listOf("arm64-v8a")
+                AbiTarget.ARM32 -> listOf("armeabi-v7a")
+            }
+
+            var merged = 0
+            for (abi in allowedAbis) {
+                val srcDir = File(assetsLibRoot, abi)
+                if (!srcDir.isDirectory) continue
+
+                val soFiles = srcDir.listFiles { f ->
+                    f.isFile && f.name.lowercase(Locale.getDefault()).endsWith(".so")
+                } ?: continue
+                if (soFiles.isEmpty()) continue
+
+                val dstDir = File(workDir, "lib/$abi")
+                if (!dstDir.exists() && !dstDir.mkdirs()) {
+                    LogCatcher.w("ApkBuilder", "无法创建 APK 原生库目录: ${dstDir.absolutePath}")
+                    continue
+                }
+
+                for (so in soFiles) {
+                    val dst = File(dstDir, so.name)
+                    runCatching {
+                        so.copyTo(dst, overwrite = true)
+                        so.delete()
+                        merged++
+                    }.onFailure {
+                        LogCatcher.w("ApkBuilder", "提升原生库失败: ${so.name} ${it.message}")
+                    }
+                }
+
+                // 搬空后把目录删掉,避免 assets 里留下空壳
+                runCatching {
+                    if (srcDir.listFiles()?.isEmpty() == true) srcDir.delete()
+                }
+            }
+
+            // 项目里若有扁平的 lib/*.so(不分架构),也一并提升到首选 ABI 目录。
+            // 这类文件在老项目里存在,直接丢弃会让它们悄悄失效。
+            val flatSo = assetsLibRoot.listFiles { f ->
+                f.isFile && f.name.lowercase(Locale.getDefault()).endsWith(".so")
+            } ?: emptyArray()
+            if (flatSo.isNotEmpty()) {
+                val abi = allowedAbis.first()
+                val dstDir = File(workDir, "lib/$abi")
+                if (!dstDir.exists()) dstDir.mkdirs()
+                for (so in flatSo) {
+                    runCatching {
+                        so.copyTo(File(dstDir, so.name), overwrite = true)
+                        so.delete()
+                        merged++
+                    }.onFailure {
+                        LogCatcher.w("ApkBuilder", "提升扁平原生库失败: ${so.name} ${it.message}")
+                    }
+                }
+                LogCatcher.i(
+                    "ApkBuilder",
+                    "扁平 lib/*.so 已归入 lib/$abi(共 ${flatSo.size} 个);建议按 ABI 分目录存放"
+                )
+            }
+
+            if (merged > 0) {
+                LogCatcher.i("ApkBuilder", "已提升 $merged 个项目原生库到 APK 根级 lib/")
+            } else {
+                LogCatcher.i("ApkBuilder", "项目 lib/ 下没有可提升的 .so")
+            }
         }
 
         // 将目录中的所有 DEX 文件复制到目标目录，并自动重命名避免覆盖

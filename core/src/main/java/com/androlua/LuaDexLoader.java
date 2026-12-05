@@ -99,7 +99,12 @@ public class LuaDexLoader {
     }
 
     public void loadLibs() throws LuaException {
-        // 1. libs/:项目三方库 —— .dex/.jar 走动态类加载;扁平 .so 保留兼容。
+        // 1. libs/:只放 class 类库(.dex/.jar),走动态类加载。
+        //
+        //    **不再支持 .so**:原生库一律放在 lib/<abi>/ 下(见 loadArchLibs)。
+        //    原因:libs/ 是平铺目录,同一份 .so 没法同时容纳多个 ABI;而 Android
+        //    打包时只会把根级 lib/<abi>/ 当原生库目录,assets 里的 .so 必须手动
+        //    复制到私有目录才能 dlopen —— 两套机制并存只会让人不知道把文件放哪。
         File[] libs = new File(mContext.getLuaDir() + "/libs").listFiles();
         if (libs != null) {
             for (File f : libs) {
@@ -108,14 +113,15 @@ public class LuaDexLoader {
                 // 合并清单不是可加载的库,跳过(否则会拿它当 dex 去开)
                 if (MERGED_DEX_MARKER.equals(f.getName()))
                     continue;
-                if (f.getAbsolutePath().endsWith(".so")) {
-                    // 直接按**实际文件**加载:loadLib(name) 会去拼
-                    // "libs/lib<模块名>.so",而这里的文件已经带完整文件名
-                    // (可能是 foo.so 而不是 libfoo.so),走 loadLib 会找不到。
-                    loadLibFrom(f, f.getName());
-                } else {
-                    loadDex(f.getAbsolutePath());
+                String name = f.getName();
+                if (name.endsWith(".so")) {
+                    // 老项目可能还留着 libs/*.so。不静默忽略,也不假装能用:
+                    // 明确告知"已不支持,请移到 lib/<abi>/"。
+                    android.util.Log.w("LuaDexLoader",
+                            "libs/" + name + " 已不再支持,请移到 lib/<abi>/ 目录");
+                    continue;
                 }
+                loadDex(f.getAbsolutePath());
             }
         }
         // 2. lib/:分架构原生库(优先 lib/<abi>/,其次 lib/ 下的扁平 .so)。
@@ -134,7 +140,13 @@ public class LuaDexLoader {
      *
      * <p>只加载与设备首选 ABI({@link android.os.Build#SUPPORTED_ABIS}[0]) 匹配的子目录;
      * 若不存在该 ABI 子目录,再退回 `lib/` 下的扁平 .so。加载后经
-     * {@link #getLibrarys()} 暴露给 Lua 的 `require`,与 `libs/` 的 .so 同一套机制。
+     * {@link #getLibrarys()} 暴露给 Lua 的 `require`。
+     *
+     * <p><b>与打包的关系</b>:构建时开启「资源合并」会把项目的
+     * `lib/&lt;abi&gt;/*.so` 提升到 APK 根级 `lib/&lt;abi&gt;/`,由系统 linker 直接加载;
+     * 此时项目目录下的 `lib/` 已被搬空,本方法遍历不到文件是**正常**的。
+     * 未开启合并(或本地直跑未打包)时仍走这里的"复制到私有目录再 dlopen"路径,
+     * 两条路都保留,互不冲突。
      */
     public void loadArchLibs() throws LuaException {
         File libRoot = new File(mContext.getLuaDir() + "/lib");

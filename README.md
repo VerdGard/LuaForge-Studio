@@ -64,6 +64,20 @@
   - 补上 `MarkdownView`（仅布局助手内可用，属 IDE 本体，项目里引用会 ClassNotFound，
     文档已注明）
   - 右上角「保存」图标改为按 `?attr/textColorPrimary` 着色，深色主题下不再黑底黑字
+- **原生库入口收敛到 `lib/`,`libs/` 不再接受 `.so`**
+  - 原因:`libs/` 是平铺目录,同一份 `.so` 装不下多个 ABI;而 Android 只把根级
+    `lib/<abi>/` 当原生库目录。两套机制并存只会让人不知道文件该放哪
+  - 老项目里残留的 `libs/*.so` 不再静默忽略:加载器打一条警告,
+    `list_project_libraries` 也会把它们单独列进 `unsupportedSoInLibs` 并提示迁移
+- **「第三方库合并」改为「资源合并」,dex 与 so 一并并入主包**
+  - `libs/*.dex` → 根级 `classes*.dex`;`lib/<abi>/*.so` → 根级 `lib/<abi>/`
+  - 此前项目 `lib/<abi>/*.so` 只被复制进 `assets/lib/`,**从未进 APK 根级 `lib/`** ——
+    系统根本不认那是原生库,只能靠运行时复制到私有目录再 dlopen 绕开。
+    提升后由 linker 直接加载,省掉一份磁盘占用与首次加载开销
+  - 提升时按目标架构过滤,与「CPU 架构」选择保持一致;项目里遗留的扁平
+    `lib/*.so` 会归入首选 ABI 目录并提示按 ABI 分目录
+  - 项目属性里的开关补上副标题,说明"合并后库文件最终落在 APK 的哪里"
+
 - **旧兼容接口全部移除**
   - 删除裸全局 `get/post/upload/download` 网络别名（它们抢占极通用的全局名，
     用户自定义同名函数会与之冲突）。现在只用 `Https.get` 等表形式

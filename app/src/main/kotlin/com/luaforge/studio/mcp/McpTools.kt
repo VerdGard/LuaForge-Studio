@@ -3347,16 +3347,20 @@ object McpTools {
             }
         }
 
-        // libs/:dex/jar 与扁平 so 分开列
+        // libs/:只认 dex/jar。这里的 .so 已不再被加载器支持(见 LuaDexLoader.loadLibs),
+        // 但仍是"项目里存在却没生效"的东西 —— 单独列出来并明确标注,比直接隐藏好:
+        // 用户看到自己放的库没生效时,需要知道它为什么不生效。
         val libsDir = File(root, "libs")
         val dexLibs = JSONArray()
-        val flatSoLibs = JSONArray()
+        val unsupportedSo = JSONArray()
         if (libsDir.isDirectory) {
             libsDir.listFiles()?.sortedBy { it.name }?.forEach { f ->
                 if (!f.isFile) return@forEach
+                // 合并清单是构建产物标记,不是用户放的库
+                if (f.name == ".merged_dex") return@forEach
                 when {
                     f.name.endsWith(".dex") || f.name.endsWith(".jar") -> dexLibs.put(f.name)
-                    f.name.endsWith(".so") -> flatSoLibs.put(f.name)
+                    f.name.endsWith(".so") -> unsupportedSo.put(f.name)
                 }
             }
         }
@@ -3369,11 +3373,12 @@ object McpTools {
                 .put("libByAbi", libByAbi)
                 .put("nativeLibs", matchedLibs)
                 .put("dexLibs", dexLibs)
-                .put("flatSoLibs", flatSoLibs)
+                .put("unsupportedSoInLibs", unsupportedSo)
                 .put(
                     "note",
-                    "原生库放 lib/<abi>/(arm64-v8a 或 armeabi-v7a),Lua 侧 require \"模块名\"(如 libcjson.so -> require \"cjson\");" +
-                        "三方 dex/jar 放 libs/,动态加载后裸类名与全限定名均可用(如 Http.get)。"
+                    "原生库**必须**放 lib/<abi>/(arm64-v8a 或 armeabi-v7a),Lua 侧 require \"模块名\"(如 libcjson.so -> require \"cjson\");" +
+                        "三方 dex/jar 放 libs/,动态加载后裸类名与全限定名均可用(如 Http.get)。" +
+                        "libs/ 下的 .so 自 1.7.1 起不再被加载,若 unsupportedSoInLibs 非空请把它们移到 lib/<abi>/。"
                 )
                 .toString(2)
         )

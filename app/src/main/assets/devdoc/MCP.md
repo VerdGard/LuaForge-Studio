@@ -96,7 +96,7 @@ curl -X POST http://127.0.0.1:9123/ -H 'Content-Type: application/json' \
 | `create_project` | 按模板新建项目 | `name`、`packageName`、`template`、`debugMode`、`globalUtils`、`overwrite` |
 | `analyze_imports` | 分析代码用到的类,生成 import 列表 | `content`(缺省用当前活动文件) |
 | `list_widgets` | 列出随 IDE 发布的内置控件(如 `MaterialTextField`),含短名、分类与可写属性 | — |
-| `list_project_libraries` | 列出项目的原生库与三方库:`lib/<abi>/*.so`(按 ABI 分组 + 设备匹配)与 `libs/*.dex\|jar`/`libs/*.so`,并返回设备首选 ABI | `path` |
+| `list_project_libraries` | 列出项目的原生库与三方库:`lib/<abi>/*.so`(按 ABI 分组 + 设备匹配)与 `libs/*.dex\|jar`(`libs/` 下不再支持 `.so`),并返回设备首选 ABI | `path` |
 | `list_lib_classes` | 列出用户导入 `libs/*.dex\|jar` **内含的类**(解析 dex/jar 字符串池,离线可用;`filter` 子串过滤,`className` 时额外返回该类的构造器/方法/字段) | `path`、`lib`、`filter`、`className`、`page`、`maxResults` |
 | `invoke_lib_method` | 反射调用项目 `libs/` 库内类的**静态方法**或**构造器**(仅标量参数) | `className` **必填**、`method`、`args`、`constructor`、`page`、`path`、`timeoutMs`(默认 5000) |
 | `list_dev_docs` | 列出随 IDE 打包的开发文档(核心文档 `assets/devdoc/` + 控件参考 `assets/doc/`),含优先级与推荐阅读顺序,并附 `filesOnDisk` 便于发现新增文档 | — |

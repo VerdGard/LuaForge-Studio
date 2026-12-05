@@ -620,6 +620,14 @@ fun AttributeScreen(
                         text = stringResource(R.string.attribute_merge_dex),
                         modifier = Modifier.fillMaxWidth()
                     )
+                    // SwitchBar 没有副标题位,说明紧贴在下方:这个开关的后果
+                    // (库文件最终落在 APK 的哪个位置)不写清楚很难理解
+                    Text(
+                        text = stringResource(R.string.attribute_merge_dex_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
                 }
 
                 // 跳过编译(不加密)卡片:选中的文件打包时保持明文

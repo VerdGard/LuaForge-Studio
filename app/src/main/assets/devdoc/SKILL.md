@@ -174,7 +174,7 @@ end
   icon.png        # 应用图标(可换)
   Preview.png     # 模板预览图(可删)
   lib/            # 可选:分架构原生库 lib/<abi>/libxxx.so
-  libs/           # 可选:三方 dex/jar 与扁平 so
+  libs/           # 可选:三方 dex/jar(**不放 so**,so 一律放 lib/<abi>/)
 ```
 
 `settings.json` 全部字段:
@@ -1027,9 +1027,23 @@ r:close()
 
 | 位置 | 说明 |
 |---|---|
-| `lib/<abi>/libxxx.so` | 分架构原生库,只加载与设备首选 ABI 匹配的子目录;无该子目录时回退 `lib/*.so` |
+| `lib/<abi>/libxxx.so` | **原生库的唯一入口**。只加载与设备首选 ABI 匹配的子目录;无该子目录时回退 `lib/*.so` |
 | `libs/*.dex` / `libs/*.jar` | 三方 dex/jar,动态加载后其类可按裸类名或全限定名直接用 |
-| `libs/*.so` | 兼容旧版的扁平原生库(不分架构) |
+
+> **`libs/` 不再支持 `.so`**(1.7.1 起)。原生库一律放 `lib/<abi>/`:
+> `libs/` 是平铺目录,同一份 `.so` 没法容纳多个 ABI,两套机制并存只会让人
+> 不知道放哪。老项目里残留的 `libs/*.so` 会被忽略并打一条警告日志。
+
+**「资源合并」开启时**(设置 → 构建,默认开启)构建会把项目依赖提升到 APK 的
+标准位置,由系统直接加载,不再走"复制到私有目录再 dlopen":
+
+| 项目内位置 | 合并到 APK 的位置 |
+|---|---|
+| `libs/*.dex` | 根级 `classes*.dex` |
+| `lib/<abi>/*.so` | 根级 `lib/<abi>/` |
+
+合并后项目目录里的这些文件会被移走,`libs/.merged_dex` 记录了被合并的 dex 名单,
+运行时据此回退到宿主 APK 的类加载器 —— 脚本里 `loadDex("libs/X.dex")` 仍然有效。
 
 用 MCP `list_project_libraries` 可列出这些内容与设备首选 ABI。
 
