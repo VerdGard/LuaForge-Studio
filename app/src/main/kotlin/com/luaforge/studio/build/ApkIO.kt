@@ -188,10 +188,9 @@ object ApkIO {
                 }
             }
         }
-        // 解压是构建的关键节点:失败时"解到哪一步"往往是唯一线索
-        com.luaforge.studio.utils.LogCatcher.i(
-            "ApkIO", "ZIP 解压完成: $zipFilePath -> $destDirectory"
-        )
+        // 这里**不**打日志:ApkIO 是纯 IO 工具,不能依赖 LogCatcher
+        // (它要 Android 运行时,会让这些函数无法在 JVM 单测里跑)。
+        // 日志由调用方负责 —— ApkBuilder 每一步都有 BuildLogger。
     }
 
     /**
