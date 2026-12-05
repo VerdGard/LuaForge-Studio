@@ -3357,7 +3357,7 @@ object McpTools {
             libsDir.listFiles()?.sortedBy { it.name }?.forEach { f ->
                 if (!f.isFile) return@forEach
                 // 合并清单是构建产物标记,不是用户放的库
-                if (f.name == ".merged_dex") return@forEach
+                if (f.name == ".merged_dex" || f.name == ".merged_so") return@forEach
                 when {
                     f.name.endsWith(".dex") || f.name.endsWith(".jar") -> dexLibs.put(f.name)
                     f.name.endsWith(".so") -> unsupportedSo.put(f.name)
