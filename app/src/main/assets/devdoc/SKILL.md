@@ -208,7 +208,7 @@ end
 | `application.label` | String | 应用名 | 运行时 `LuaActivity.initENV()` 设为标题 |
 | `application.debugmode` | Boolean | 调试模式 | 运行时;MCP `run_project` 的 `capture=debugger` 依赖它 |
 | `application.encrypt` | Boolean | 是否加密脚本 | 构建期(`PROJECT_DEFAULT` 构建类型下生效) |
-| `application.mergeDex` | Boolean | 是否把 `libs/*.dex` 合并进 classes 根 | 构建期 `BuildSlimmer` |
+| `application.mergeDex` | Boolean | 是否把 `libs/*.dex` 合并进 APK 根的 `classes*.dex`(默认 true)。合并后脚本里 `loadDex("libs/X.dex")` 仍可用 —— 运行时会读 `libs/.merged_dex` 清单并回退到宿主 APK 类加载器 | 构建期 `ApkBuilder.mergeLibsDexToApkRoot` + 运行时 `LuaDexLoader` |
 | `application.skipCompile` | String[] | 跳过编译(保持明文)的项目内相对路径 | 构建期 |
 | `iconPath` | String | 图标路径(相对项目根,禁止绝对路径与 `..`) | 构建期 / 项目属性页 |
 | `user_permission` | String[] | 权限**短名或全名**均可;短名会补 `android.permission.` | 构建期写进清单;运行时自动申请(见下) |

@@ -2744,6 +2744,14 @@ class ApkBuilder {
         // 合并 assets/libs/*.dex 至 APK 根 classes*.dex
         // 将项目 libs/ 下的 dex 从 assets/libs 移出，按 workDir 根现有 classes*.dex
         // 最大索引续号重命名（classes.dex 索引 1，classes2.dex 索引 2...），源文件移除
+        /**
+         * 合并清单文件名(写在 `assets/libs/` 下)。
+         *
+         * 与 core 的 `LuaDexLoader.MERGED_DEX_MARKER` 必须一致 —— 构建端写、
+         * 运行时读,任一侧改名都会让"合并后找不到类"的问题复发。
+         */
+        private const val MERGED_DEX_MARKER = ".merged_dex"
+
         private fun mergeLibsDexToApkRoot(assetsDir: File, workDir: File) {
             val libsDir = File(assetsDir, "libs")
             if (!libsDir.exists() || !libsDir.isDirectory) return
@@ -2762,13 +2770,31 @@ class ApkBuilder {
             }.maxOrNull() ?: 0
 
             var nextIndex = maxIndex + 1
+            val mergedNames = ArrayList<String>(dexFiles.size)
             for (dexFile in dexFiles.sortedBy { it.name }) {
                 val targetName = if (nextIndex == 1) "classes.dex" else "classes${nextIndex}.dex"
                 val targetFile = File(workDir, targetName)
                 dexFile.copyTo(targetFile, overwrite = true)
                 dexFile.delete()
+                mergedNames.add(dexFile.name)
                 nextIndex++
             }
+
+            // 写一份"已合并清单",运行时靠它知道这些 libs/*.dex 的类现在在
+            // 宿主 APK 的 classes*.dex 里,而不是 files/libs/ 下的独立文件。
+            //
+            // 没有这份清单会出现:合并把 libs/X.dex 移走并删除,Lua 侧
+            // loadDex("libs/X.dex") 仍按原路径找文件 → "X.dex not found",
+            // 整个 require 链在启动时就崩(用户报的正是这个)。
+            runCatching {
+                val marker = File(libsDir, MERGED_DEX_MARKER)
+                marker.writeText(mergedNames.joinToString("\n"), Charsets.UTF_8)
+                LogCatcher.i("ApkBuilder", "已写入合并清单: ${marker.name}(${mergedNames.size} 项)")
+            }.onFailure {
+                // 清单写失败不该让构建失败,但运行时会退化为"找不到 dex"
+                LogCatcher.w("ApkBuilder", "写入合并清单失败: ${it.message}")
+            }
+
             LogCatcher.i("ApkBuilder", "已合并 ${dexFiles.size} 个 libs/*.dex 至 APK 根")
         }
 

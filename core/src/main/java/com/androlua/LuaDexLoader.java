@@ -37,6 +37,21 @@ public class LuaDexLoader {
     /** 设备首选 ABI(如 arm64-v8a / armeabi-v7a),用于 lib/<abi>/ 选择。 */
     private final String primaryAbi;
 
+    /**
+     * 构建期"已合并 dex 清单"的文件名(位于项目 `libs/` 下)。
+     *
+     * 与 app 侧 `ApkBuilder.MERGED_DEX_MARKER` 必须一致。
+     *
+     * <p>开启「合并 libs dex」后,构建会把 `assets/libs/*.dex` 移进 APK 的
+     * `classes*.dex` 并**删除原文件**;而脚本里仍写 `loadDex("libs/X.dex")`。
+     * 没有这份清单,加载器只能按原路径找文件,直接报
+     * `X.dex not found` —— 这正是"开了合并就崩"的成因。
+     */
+    private static final String MERGED_DEX_MARKER = ".merged_dex";
+
+    /** 已合并到宿主 APK 的 dex 名单(懒解析,只读一次)。 */
+    private java.util.Set<String> mergedDexNames;
+
     public LuaDexLoader(LuaContext context) {
         mContext = context;
         luaDir = context.getLuaDir();
@@ -89,6 +104,9 @@ public class LuaDexLoader {
         if (libs != null) {
             for (File f : libs) {
                 if (f.isDirectory())
+                    continue;
+                // 合并清单不是可加载的库,跳过(否则会拿它当 dex 去开)
+                if (MERGED_DEX_MARKER.equals(f.getName()))
                     continue;
                 if (f.getAbsolutePath().endsWith(".so"))
                     loadLib(f.getName());
@@ -191,7 +209,16 @@ public class LuaDexLoader {
                     path += ".dex";
                 else if (new File(path + ".jar").exists())
                     path += ".jar";
-                else
+                else if (isMergedIntoApk(srcFile)) {
+                    // 该 dex 已被构建期合并进宿主 APK 的 classes*.dex:
+                    // 不再以"独立文件"方式加载,直接用宿主 APK 作为类源。
+                    LuaDexClassLoader host = loadApp(mContext.getContext().getPackageName());
+                    if (host == null)
+                        throw new LuaException(path + " not found(且宿主 APK 类加载器不可用)");
+                    if (!dexList.contains(host))
+                        dexList.add(host);
+                    return host;
+                } else
                     throw new LuaException(path + " not found");
                 srcFile = new File(path);
             }
@@ -223,6 +250,59 @@ public class LuaDexLoader {
                 loadResources(dexPath);
         }
         return dex;
+    }
+
+    /**
+     * 判断一个**不存在的** dex 路径是否属于"已被构建期合并进 APK"的那批。
+     *
+     * <p>只认清单里的文件名,且要求清单文件与目标在同一个目录(即项目 `libs/`),
+     * 避免把用户在别处删掉的文件误判成"已合并"而静默吞掉错误。
+     */
+    private boolean isMergedIntoApk(File missing) {
+        try {
+            java.util.Set<String> names = mergedDexNames();
+            if (names.isEmpty())
+                return false;
+            File parent = missing.getParentFile();
+            if (parent == null)
+                return false;
+            if (!new File(parent, MERGED_DEX_MARKER).isFile())
+                return false;
+            return names.contains(missing.getName());
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** 读取并缓存合并清单;文件不存在时返回空集。 */
+    private java.util.Set<String> mergedDexNames() {
+        if (mergedDexNames != null)
+            return mergedDexNames;
+        java.util.HashSet<String> set = new java.util.HashSet<String>();
+        try {
+            File marker = new File(luaDir + "/libs/" + MERGED_DEX_MARKER);
+            if (marker.isFile()) {
+                // 用 BufferedReader 而不是 java.nio.file.Files:后者要 API 26,
+                // 本项目 minSdk 24,直接调会在 24/25 上 NoSuchMethodError。
+                java.io.BufferedReader reader = new java.io.BufferedReader(
+                        new java.io.InputStreamReader(
+                                new java.io.FileInputStream(marker), java.nio.charset.StandardCharsets.UTF_8));
+                try {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        String name = line.trim();
+                        if (!name.isEmpty())
+                            set.add(name);
+                    }
+                } finally {
+                    reader.close();
+                }
+            }
+        } catch (Throwable t) {
+            // 读不到清单就当作"没有合并过",宁可报 not found 也不要静默放行
+        }
+        mergedDexNames = set;
+        return set;
     }
 
     /**
