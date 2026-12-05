@@ -791,4 +791,5 @@
     <string name="settings_mcp_status_card">运行状态</string>
     <string name="editor_mode_preview">预览</string>
     <string name="editor_mode_edit">编辑</string>
+    <string name="code_editor_build_type_follow">跟随项目</string>
 </resources>

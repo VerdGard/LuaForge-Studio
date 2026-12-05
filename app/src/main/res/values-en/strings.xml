@@ -793,4 +793,5 @@
     <string name="settings_mcp_status_card">Status</string>
     <string name="editor_mode_preview">Preview</string>
     <string name="editor_mode_edit">Edit</string>
+    <string name="code_editor_build_type_follow">Project</string>
 </resources>

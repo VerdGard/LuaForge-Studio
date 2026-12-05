@@ -476,6 +476,7 @@ fun AttributeScreen(
                             value = iconPath,
                             onValueChange = {},
                             readOnly = true,
+                            singleLine = true,
                             label = { Text(stringResource(R.string.attribute_icon_path)) },
                             shape = MaterialTheme.shapes.small,
                             trailingIcon = {
@@ -535,6 +536,7 @@ fun AttributeScreen(
                             value = stringResource(sdkDisplayMap[minSdkVersion] ?: R.string.sdk_21),
                             onValueChange = {},
                             readOnly = true,
+                            singleLine = true,
                             label = { Text(stringResource(R.string.attribute_min_sdk)) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = minSdkMenuExpanded) },
                             modifier = Modifier
@@ -567,6 +569,7 @@ fun AttributeScreen(
                             value = stringResource(sdkDisplayMap[targetSdkVersion] ?: R.string.sdk_29),
                             onValueChange = {},
                             readOnly = true,
+                            singleLine = true,
                             label = { Text(stringResource(R.string.attribute_target_sdk)) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = targetSdkMenuExpanded) },
                             modifier = Modifier
@@ -956,6 +959,7 @@ fun PermissionSelectionSheet(
         OutlinedTextField(
             value = searchQuery,
             onValueChange = onSearchQueryChange,
+            singleLine = true,
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(focusRequester),

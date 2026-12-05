@@ -86,6 +86,15 @@ sealed class OverlayScreen {
  */
 private const val PROGRESS_MAX_MS = 30_000L
 
+/**
+ * 文件 Tab 栏占用的高度。
+ *
+ * `ScrollableTabRow` 的高度由 Material 内部固定为 48dp,本项目没有改写它;
+ * 编辑器里浮动的控件(预览胶囊)需要从这里往下让开,否则会盖住 Tab 的点击区。
+ * 用常量而不是魔法数字,是为了 Tab 栏高度若将来被调整时只改一处。
+ */
+private val TAB_BAR_HEIGHT = 48.dp
+
 @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -1122,9 +1131,11 @@ fun EditorContent(
                             onSelect = { idx ->
                                 mode = if (idx == 0) EditorViewMode.PREVIEW else EditorViewMode.EDIT
                             },
+                            // 让开上方的 Tab 栏(ScrollableTabRow 默认 48dp 高):
+                            // 胶囊浮在编辑区里,若贴着容器顶部会盖住文件名 Tab 的点击区
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(top = 6.dp, end = 10.dp)
+                                .padding(top = TAB_BAR_HEIGHT + 6.dp, end = 10.dp)
                                 .width(136.dp),
                             // 浮在代码上方:用紧凑高度与更小的字,尽量少挡内容
                             height = 30.dp,

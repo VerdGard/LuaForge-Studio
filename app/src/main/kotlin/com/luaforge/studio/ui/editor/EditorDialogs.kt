@@ -1,30 +1,14 @@
 package com.luaforge.studio.ui.editor
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material3.Icon
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import com.luaforge.studio.build.BuildType
 import com.luaforge.studio.build.PackageMode
+import com.luaforge.studio.ui.components.CapsuleSegmentedWithDescription
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
@@ -116,25 +100,22 @@ fun BuildTypeDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.code_editor_build_dialog_title)) },
         text = {
-            // 两个维度的选项加起来可能超出屏幕,必须可滚动
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = stringResource(R.string.code_editor_build_type),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                BuildType.selectable.forEach { type ->
-                    BuildTypeOption(
-                        type = type,
-                        selected = selected == type,
-                        onSelect = { selected = type }
-                    )
-                }
 
-                Spacer(modifier = Modifier.height(4.dp))
+                // 三选一用胶囊分段:比三张单选卡片紧凑,一眼看全所有选项,
+                // 也不用滚动。说明文字只显示当前选中项,避免三行说明堆在一起。
+                CapsuleSegmentedWithDescription(
+                    labels = BuildType.selectable.map { buildTypeLabel(it) },
+                    descriptions = BuildType.selectable.map { buildTypeDescription(it) },
+                    selectedIndex = BuildType.selectable.indexOf(selected),
+                    onSelect = { idx -> selected = BuildType.selectable[idx] }
+                )
+
                 Text(
                     text = stringResource(R.string.code_editor_package_mode_hint_in_settings),
                     style = MaterialTheme.typography.bodySmall,
@@ -171,88 +152,24 @@ fun packageModeDescription(mode: PackageMode): String = when (mode) {
     PackageMode.SO -> stringResource(R.string.code_editor_package_mode_so_desc)
 }
 
-/** 构建类型单选项。 */
+/**
+ * 构建类型标签(胶囊分段里的一格)。
+ *
+ * 必须是**短标签**:胶囊每格宽度固定,像「按项目属性中的加密与调试设置构建」
+ * 这种完整说明放进去会被省略号截断。说明文字单独用 [buildTypeDescription] 展示。
+ */
 @Composable
-private fun BuildTypeOption(
-    type: BuildType,
-    selected: Boolean,
-    onSelect: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onSelect),
-        shape = MaterialTheme.shapes.medium,
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-        },
-        border = if (selected) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-        } else {
-            null
-        }
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            RadioButton(selected = selected, onClick = onSelect)
-
-            Icon(
-                imageVector = buildTypeIcon(type),
-                contentDescription = null,
-                tint = if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                modifier = Modifier.size(20.dp)
-            )
-
-            Column(
-                modifier = Modifier.padding(start = 2.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = buildTypeLabel(type),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = buildTypeDescription(type),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-/** 构建类型标题。 */
-@Composable
-private fun buildTypeLabel(type: BuildType): String = when (type) {
+fun buildTypeLabel(type: BuildType): String = when (type) {
     BuildType.DEBUG -> stringResource(R.string.code_editor_build_type_debug)
     BuildType.RELEASE -> stringResource(R.string.code_editor_build_type_release)
-    BuildType.PROJECT_DEFAULT -> stringResource(R.string.code_editor_build_type)
+    BuildType.PROJECT_DEFAULT -> stringResource(R.string.code_editor_build_type_follow)
 }
 
-/** 构建类型说明。 */
+/** 构建类型说明(当前选中项的详细解释)。 */
 @Composable
-private fun buildTypeDescription(type: BuildType): String = when (type) {
+fun buildTypeDescription(type: BuildType): String = when (type) {
     BuildType.DEBUG -> stringResource(R.string.code_editor_build_type_debug_desc)
     BuildType.RELEASE -> stringResource(R.string.code_editor_build_type_release_desc)
     BuildType.PROJECT_DEFAULT -> stringResource(R.string.code_editor_build_type_default_desc)
 }
 
-/** 构建类型图标。 */
-private fun buildTypeIcon(type: BuildType): ImageVector = when (type) {
-    BuildType.DEBUG -> Icons.Filled.Build
-    BuildType.RELEASE -> Icons.Filled.CheckCircle
-    BuildType.PROJECT_DEFAULT -> Icons.Filled.Build
-}

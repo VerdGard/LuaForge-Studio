@@ -876,6 +876,9 @@ fun ProjectInfoPage(
                             onValueChange = onProjectNameChanged,
                             label = { Text(stringResource(R.string.new_project_name_hint)) },
                             modifier = Modifier.weight(1f),
+                            // 项目名/包名都是单行标识符,多行会撑高输入框并让右侧
+                            // 随机按钮与文本基线错位
+                            singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                             keyboardActions = KeyboardActions(
                                 onNext = { focusManager.moveFocus(FocusDirection.Down) }
@@ -915,6 +918,7 @@ fun ProjectInfoPage(
                             onValueChange = onPackageNameChanged,
                             label = { Text(stringResource(R.string.new_project_package_hint)) },
                             modifier = Modifier.weight(1f),
+                            singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                             keyboardActions = KeyboardActions(
                                 onDone = { focusManager.clearFocus() }

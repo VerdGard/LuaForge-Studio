@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -562,8 +563,9 @@ fun McpScreen(
  *
  * ## 为什么只包内容、不包 LazyColumn
  *
- * 禁点用的是 `pointerInput` 消费全部指针事件。若把它套在列表外层,关闭状态
- * 下整页就**滑不动**了。因此这里只包卡片内容:LazyColumn 仍能正常滚动。
+ * 禁点用一层透明遮罩 + `detectTapGestures`:它只认点击,不消费滑动,
+ * 因此遮罩之下的 `LazyColumn` 仍能正常上下滚动。
+ * (早先用 `awaitPointerEvent().consume()` 吞全部事件,把滚动一起吞掉了。)
  */
 @Composable
 private fun McpDisabledBlock(
@@ -578,22 +580,30 @@ private fun McpDisabledBlock(
         label = "mcp_content_alpha"
     )
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer { alpha = contentAlpha }
-            .then(
-                if (enabled) Modifier
-                else Modifier.pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            awaitPointerEvent().changes.forEach { it.consume() }
-                        }
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer { alpha = contentAlpha }
+        ) {
+            content()
+        }
+
+        // 关闭态盖一层"只挡点击、不挡滑动"的遮罩。
+        //
+        // 为什么不用 pointerInput 消费事件:那样会把竖向拖动一起吃掉,
+        // LazyColumn 收不到拖拽,整页就滑不动了(用户反馈的正是这个)。
+        // 遮罩只监听"点击手势"(detectTapGestures),滑动事件完全不碰,
+        // 由下层 LazyColumn 正常接管。
+        if (!enabled) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .pointerInput(Unit) {
+                        detectTapGestures { /* 吞掉点击,不影响滚动 */ }
                     }
-                }
             )
-    ) {
-        content()
+        }
     }
 }
 
