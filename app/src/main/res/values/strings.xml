@@ -792,7 +792,7 @@
     <string name="editor_mode_preview">预览</string>
     <string name="editor_mode_edit">编辑</string>
     <string name="code_editor_build_type_follow">跟随项目</string>
-    <string name="attribute_merge_dex_desc">把 libs/*.dex 并入 classes 根、lib/<abi>/*.so 提升到 APK 根级 lib/,由系统直接加载。关闭后它们留在 assets 里,运行时再复制到私有目录加载。</string>
+    <string name="attribute_merge_dex_desc">把 libs/*.dex 并入 classes 根、lib/&lt;abi&gt;/*.so 提升到 APK 根级 lib/,由系统直接加载。关闭后它们留在 assets 里,运行时再复制到私有目录加载。</string>
     <string name="settings_crash_share">上报</string>
     <string name="settings_crash_share_failed">无法调起分享</string>
 </resources>

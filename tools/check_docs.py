@@ -46,6 +46,31 @@ def string_keys(path: Path):
     return set(re.findall(r'<string name="([^"]+)"', src))
 
 
+def check_xml_wellformed():
+    """strings.xml 必须是合法 XML。
+
+    ## 为什么要查这一条
+
+    Android 的资源打包器对非法 XML 只在 `mergeReleaseResources` 阶段报错,
+    那时已经编译了六七分钟。而错误往往只是**字符串值里写了裸 `<`**
+    —— 例如描述目录结构时写 `lib/<abi>/` 或 `foo<bar`,XML 会把 `<abi>`
+    当成标签解析,报 "must be terminated by the matching end-tag"。
+
+    这类错误本地看不出来(IDE 只做高亮),CI 又只在最后才炸。
+    """
+    import xml.etree.ElementTree as ET
+
+    problems = []
+    for path in (STRINGS_ZH, STRINGS_EN):
+        if not path.is_file():
+            continue
+        try:
+            ET.parse(path)
+        except Exception as e:
+            problems.append((f"{path.name} 不是合法 XML", str(e)))
+    return problems
+
+
 def check_strings():
     problems = []
 
@@ -151,6 +176,7 @@ def check_doc_source_paths():
 
 def main() -> int:
     all_problems = []
+    all_problems += check_xml_wellformed()
     all_problems += [("strings",) + p for p in check_strings()]
     all_problems += check_mcp_tools()
     all_problems += check_doc_source_paths()
