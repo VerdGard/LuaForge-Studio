@@ -1028,6 +1028,12 @@ r:close()
 | 位置 | 说明 |
 |---|---|
 | `lib/<abi>/libxxx.so` | **原生库的唯一入口**。只加载与设备首选 ABI 匹配的子目录;无该子目录时回退 `lib/*.so` |
+
+**`require` 名与文件名怎么对应**:去掉 `lib` 前缀与 `.so` 后缀就是模块名,
+`require "模块名"` 即可。名字里带数字、下划线、连字符都支持(`libssl3.so` →
+`require "ssl3"`,`libmy_lib.so` → `require "my_lib"`)。分层模块按 Lua 惯例用点号:
+`libsocket.core.so` → `require "socket.core"`,此时入口符号是
+`luaopen_socket_core`,而 `require "socket"` 会失败——文件里没有那个符号。
 | `libs/*.dex` / `libs/*.jar` | 三方 dex/jar,动态加载后其类可按裸类名或全限定名直接用 |
 
 > **`libs/` 不再支持 `.so`**(1.7.1 起)。原生库一律放 `lib/<abi>/`:

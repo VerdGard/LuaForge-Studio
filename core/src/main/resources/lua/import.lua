@@ -19,10 +19,48 @@ local luacontext = activity or service
 dexes = luajava.astable(luacontext.getClassLoaders())
 local libs = luacontext.getLibrarys()
 
+-- 按模块名查表,逐级回退。
+--
+-- 旧实现用 path:match("^%a+") 取首段,而 %a 只匹配**字母**。于是
+--   require "ssl3"      -> 首段 "ssl"    -> 查不到 libCache["ssl3"]
+--   require "my_lib"    -> 首段 "my"     -> 查不到 libCache["my_lib"]
+--   require "lua-cjson" -> 首段 "lua"    -> 查不到 libCache["lua-cjson"]
+-- 这几个名字都是合法的 .so 命名(libssl3.so / libmy_lib.so / liblua-cjson.so),
+-- 却因为首段被截断而永远 require 不到。
+--
+-- 现在先查完整名(覆盖 "cjson" / "ssl3" / "my_lib"),
+-- 再按最后一个点逐级回退(覆盖 "socket.core" -> libCache["socket"])。
+-- 不按首段查是刻意的:那样会让 require "androidx.appcompat.widget.X"
+-- 命中 libCache["androidx"],进而去找 luaopen_androidx_... 符号,
+-- 报一个与真实原因毫不相干的 "undefined symbol"。
 local function libsloader(path)
-  local p = libs[path:match("^%a+")]
+  local p = libs[path]
+  if not p then
+    -- 逐级去掉最后一个点之后的部分:  a.b.c -> a.b -> a
+    local prefix = path
+    while not p do
+      local dot = prefix:match("^(.+)%.")
+      if not dot then break end
+      prefix = dot
+      p = libs[prefix]
+    end
+  end
   if p then
-    return assert(package.loadlib(p, "luaopen_" .. (path:gsub("%.", "_")))), p
+    local fn, err = package.loadlib(p, "luaopen_" .. (path:gsub("%.", "_")))
+    if fn then
+      return fn, p
+    end
+    -- 找到了 .so 但里面没有对应的 luaopen_ 符号。
+    --
+    -- 不能 assert:那会让 require 立刻抛 "undefined symbol: luaopen_xxx",
+    -- 而调用方可能本意是让后面的 searcher 继续尝试(Java 类导入)。
+    --
+    -- 返回文本**必须以 "no file" 开头**:import_require 只把含 "no file"
+    -- 的失败当作"这个 searcher 没找到、继续下一个",其余都 error() 抛出。
+    -- 用别的措辞会把"其实还能走类导入"的调用变成硬失败。
+    -- 真实原因附在后面,最终 module not found 的汇总信息里能看到。
+    return "\n\tno file " .. path .. " (found " .. p
+        .. " but no luaopen symbol: " .. tostring(err) .. ")"
    else
     return "\n\tno file ./libs/lib" .. path .. ".so"
   end
