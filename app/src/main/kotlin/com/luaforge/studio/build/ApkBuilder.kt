@@ -1197,6 +1197,48 @@ class ApkBuilder {
                     BuildLogger.info(blog, "未加密版:跳过脚本加密")
                 }
 
+                // 先解析加密方案声明:方案未注册/声明非法要在打包前失败,
+                // 而不是打出一个装上去就崩的包
+                val encryptorSpec = resolveEncryptorSpec(assetsDir)
+                BuildLogger.info(
+                    blog,
+                    "加密方案: " + (encryptorSpec?.let { "${it.id} v${it.version}" }
+                        ?: "未声明(无自定义加密)")
+                )
+
+                // 9.05 执行自定义加密方案(若 settings.json 声明了)
+                //
+                // 必须放在"按打包方式处理"**之前**:dex/so 模式会把脚本从
+                // assets 里抽走打成载荷,抽走之后自定义方案就看不到独立文件了。
+                // 顺序反了的表现是"声明了加密却什么都没加密"。
+                if (encryptorSpec != null) {
+                    stepNanos = BuildLogger.stepBegin(
+                        blog, "690 自定义加密", "id=${encryptorSpec.id} v${encryptorSpec.version}"
+                    )
+                    val encryptor = com.luaforge.studio.crypto.EncryptorRegistry
+                        .findEncryptor(encryptorSpec.id)
+                        ?: throw IllegalStateException("加密方案 ${encryptorSpec.id} 未注册")
+                    val result = encryptor.encrypt(
+                        assetsDir,
+                        com.luaforge.studio.crypto.EncryptContext(
+                            skipFiles = skipCompileFiles
+                                .map { it.trim().replace('\\', '/').removePrefix("./") }
+                                .filter { it.isNotEmpty() }
+                                .toSet()
+                        )
+                    )
+                    if (!result.ok) {
+                        val detail = result.failures.joinToString("; ") { "${it.path}: ${it.reason}" }
+                        BuildLogger.stepFail(blog, "690 自定义加密", null, detail)
+                        LogCatcher.e("ApkBuilder", "自定义加密失败: $detail", null)
+                        // 不静默降级到明文 —— 那会打出一个"以为加密了、其实没有"的包
+                        throw IllegalStateException("自定义加密失败: $detail")
+                    }
+                    val summary = result.summary.ifBlank { "已处理 ${result.succeeded} 个文件" }
+                    BuildLogger.stepEnd(blog, "690 自定义加密", stepNanos, summary)
+                    LogCatcher.i("ApkBuilder", "自定义加密完成: $summary")
+                }
+
                 // 9.1 按打包方式处理:dex / so 模式会把脚本从 assets 里"抽走",
                 //     产物中不再有独立的 .lua 文件。抽出的文件稍后统一处理,
                 //     必须在 Java 编译与 DEX 合并之前完成(decx 模式要先生成载荷类)。
@@ -1306,14 +1348,6 @@ class ApkBuilder {
                 // 现在统一提升到 APK 该在的位置:
                 //   libs/*.dex      -> 根级 classes*.dex(交给 ART 直接加载)
                 //   lib/<abi>/*.so  -> 根级 lib/<abi>/(交给系统 linker 直接加载)
-                // 先校验加密方案声明:方案未注册/声明非法要在打包前失败,
-                // 而不是打出一个装上去就崩的包
-                val encryptorSpec = resolveEncryptorSpec(assetsDir)
-                BuildLogger.info(
-                    blog,
-                    "加密方案: " + (encryptorSpec?.let { "${it.id} v${it.version}" } ?: "未声明(无自定义加密)")
-                )
-
                 stepNanos = BuildLogger.stepBegin(blog, "75 资源合并到主包", "merge=$mergeDexEnabled")
                 if (mergeDexEnabled) {
                     mergeLibsDexToApkRoot(assetsDir, workDir)

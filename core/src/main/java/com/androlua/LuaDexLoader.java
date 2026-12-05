@@ -194,6 +194,14 @@ public class LuaDexLoader {
                 String name = so.getName();
                 if (!name.endsWith(".so"))
                     continue;
+                // 跳过**不是 Lua 模块**的库:载荷容器、以及其它纯 JNI 支撑库。
+                // 它们的文件名也会被 moduleName 切成"模块名",但没有任何脚本会
+                // require 它们,登记进来只会污染 libCache,还可能让
+                // `require "luaforge_payload"` 这类笔误"看似成功"地返回一个
+                // 打不开的句柄。
+                if (name.startsWith("libluaforge_")) {
+                    continue;
+                }
                 String fn = moduleName(name);
                 // 已在别处登记过的(例如模板自带、且被 require 过的)保留原路径
                 if (!libCache.containsKey(fn)) {
