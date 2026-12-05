@@ -1578,9 +1578,11 @@ public class LuaActivity extends AppCompatActivity
     }
     if (spec == null) return;
 
-    if (com.luaforge.studio.crypto.EncryptorRegistry.findLoader(spec.id) == null) {
+    // Kotlin 的 val 属性在 Java 侧只能通过 getter 访问(spec.id 会被解析成
+    // 访问私有字段,编译报 "has private access")。
+    if (com.luaforge.studio.crypto.EncryptorRegistry.findLoader(spec.getId()) == null) {
       throw new IllegalStateException(
-          "本项目使用自定义加密方案 \"" + spec.id + "\"(v" + spec.version
+          "本项目使用自定义加密方案 \"" + spec.getId() + "\"(v" + spec.getVersion()
               + "),但当前运行时未注册对应的解密实现,无法加载脚本。"
               + "请安装该方案对应的插件,或改用未加密构建。");
     }

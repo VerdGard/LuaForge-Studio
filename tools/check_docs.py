@@ -174,12 +174,48 @@ def check_doc_source_paths():
     return problems
 
 
+def check_java_kotlin_interop():
+    """Java 源码里直接读 Kotlin 属性会编译失败(要写 getXxx())。
+
+    Kotlin 的 `val foo` 在字节码里是 private 字段 + getFoo()。Java 里写
+    `obj.foo` 会被解析成访问私有字段,报 "foo has private access" —— 而这个
+    错误只有编译到该模块时才暴露(CI 里就是这轮构建失败的原因)。
+
+    这里只做一个粗筛:Java 里出现 `.id`/`.version` 这类紧跟已知 Kotlin
+    对象名的访问,提示人工确认。
+    """
+    problems = []
+    # 已知会被 Java 访问的 Kotlin 类型与它们的属性名
+    targets = {
+        "spec": ["id", "version", "options"],
+    }
+    for base in [ROOT / "core/src/main/java", ROOT / "app/src/main/java"]:
+        if not base.is_dir():
+            continue
+        for f in base.rglob("*.java"):
+            src = f.read_text(encoding="utf-8")
+            # 去掉行注释与块注释:说明文字里提到 `spec.id` 是正常的,
+            # 真正要查的是代码里直接点属性
+            code = re.sub(r"//[^\n]*", "", src)
+            code = re.sub(r"/\*.*?\*/", "", code, flags=re.S)
+            for var, props in targets.items():
+                for prop in props:
+                    pat = rf"\b{re.escape(var)}\.{re.escape(prop)}\b"
+                    if re.search(pat, code):
+                        problems.append(
+                            (f"{f.relative_to(ROOT)}: Java 直接访问 Kotlin 属性 "
+                             f"`{var}.{prop}`,应改为 `{var}.get{prop.capitalize()}()`", "")
+                        )
+    return problems
+
+
 def main() -> int:
     all_problems = []
     all_problems += check_xml_wellformed()
     all_problems += [("strings",) + p for p in check_strings()]
     all_problems += check_mcp_tools()
     all_problems += check_doc_source_paths()
+    all_problems += check_java_kotlin_interop()
 
     if not all_problems:
         print("文档与代码一致性检查通过")
