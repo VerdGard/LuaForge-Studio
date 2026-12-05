@@ -108,10 +108,14 @@ public class LuaDexLoader {
                 // 合并清单不是可加载的库,跳过(否则会拿它当 dex 去开)
                 if (MERGED_DEX_MARKER.equals(f.getName()))
                     continue;
-                if (f.getAbsolutePath().endsWith(".so"))
-                    loadLib(f.getName());
-                else
+                if (f.getAbsolutePath().endsWith(".so")) {
+                    // 直接按**实际文件**加载:loadLib(name) 会去拼
+                    // "libs/lib<模块名>.so",而这里的文件已经带完整文件名
+                    // (可能是 foo.so 而不是 libfoo.so),走 loadLib 会找不到。
+                    loadLibFrom(f, f.getName());
+                } else {
                     loadDex(f.getAbsolutePath());
+                }
             }
         }
         // 2. lib/:分架构原生库(优先 lib/<abi>/,其次 lib/ 下的扁平 .so)。

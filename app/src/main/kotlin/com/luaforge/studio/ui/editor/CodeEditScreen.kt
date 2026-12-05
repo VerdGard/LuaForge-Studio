@@ -1092,14 +1092,16 @@ fun EditorContent(
                     val activePath = activeState?.file?.absolutePath.orEmpty()
                     val previewKind = PreviewKind.forFile(activePath)
 
-                    // 切换文件时回到"编辑"态:上一个文件停在预览,新文件也开预览
-                    // 会让人以为打开错了东西。
-                    var mode by remember(activePath) { mutableStateOf(EditorViewMode.EDIT) }
+                    // 每个文件各自记住自己的模式(md 停在预览、切到别的文件再切回来仍是预览)。
+                    // 用 remember(activePath) 会**丢弃**上一个文件的状态,切回来就变编辑态 ——
+                    // 那不是用户想要的"记住"。
+                    val modeMap = remember { mutableStateMapOf<String, EditorViewMode>() }
+                    val mode = modeMap[activePath] ?: EditorViewMode.EDIT
                     val previewing = previewKind != PreviewKind.NONE && mode == EditorViewMode.PREVIEW
 
-                    // 预览内容交给 FileTabView 注入,而不是在这里盖一层:
-                    // 盖层会连标签栏一起遮住(用户就没法换文件了),且覆盖层与编辑器的
-                    // 布局尺寸不同,切换时会额外触发一次测量/布局 —— 那正是"闪一下"的来源。
+                    // 预览内容交给 FileTabView 注入:它会把预览叠在**编辑区**之上,
+                    // 而不是盖住整个 FileTabView。这样标签栏始终可点,能随时换文件;
+                    // 编辑器的 pager 也不会被移出组合,切回编辑时不重建 —— 不闪。
                     FileTabView(
                         viewModel = viewModel,
                         lastFileToOpen = lastFileToOpen,
@@ -1131,7 +1133,8 @@ fun EditorContent(
                             ),
                             selectedIndex = if (previewing) 0 else 1,
                             onSelect = { idx ->
-                                mode = if (idx == 0) EditorViewMode.PREVIEW else EditorViewMode.EDIT
+                                modeMap[activePath] =
+                                    if (idx == 0) EditorViewMode.PREVIEW else EditorViewMode.EDIT
                             },
                             // 让开上方的 Tab 栏(ScrollableTabRow 默认 48dp 高)
                             modifier = Modifier

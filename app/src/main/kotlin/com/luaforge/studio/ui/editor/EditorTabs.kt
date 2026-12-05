@@ -456,45 +456,58 @@ fun FileTabView(
                         modifier = Modifier.alpha(dividerAlpha)
                     )
 
-                    if (previewContent != null) {
-                        // 预览态:只替换编辑区,标签栏与分隔线保持原样
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                        ) {
-                            previewContent()
-                        }
-                    } else HorizontalPager(
-                        state = pagerState,
+                    // 编辑区:pager 始终保留在组合里,预览层叠在它上面。
+                    //
+                    // 早先的做法是"预览时把 pager 整个换掉",有两个副作用:
+                    //  1. pager 被移出组合,它的 tab 点击回调失效 —— 点了标签没反应;
+                    //  2. 切回编辑时 pager 重新组合,编辑器状态要重建,肉眼就是"整页刷新"。
+                    // 现在 pager 常驻,预览只作为上层覆盖,切换只是显隐一层 View。
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f),
-                        userScrollEnabled = false,
-                        key = { page ->
-                            if (page in openFiles.indices && page < openFiles.size) {
-                                openFiles[page].file.absolutePath
+                            .weight(1f)
+                    ) {
+                        HorizontalPager(
+                            state = pagerState,
+                            modifier = Modifier.fillMaxSize(),
+                            userScrollEnabled = false,
+                            key = { page ->
+                                if (page in openFiles.indices && page < openFiles.size) {
+                                    openFiles[page].file.absolutePath
+                                } else {
+                                    "empty_$page"
+                                }
+                            }
+                        ) { page ->
+                            if (page in openFiles.indices) {
+                                val isActiveFile = page == activeFileIndex
+                                CodeEditorView(
+                                    modifier = Modifier.fillMaxSize(),
+                                    state = openFiles[page],
+                                    viewModel = viewModel,
+                                    isActiveFile = isActiveFile,
+                                    expansionRatio = panelState.expansionRatio,
+                                    projectPath = projectPath
+                                )
                             } else {
-                                "empty_$page"
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator()
+                                }
                             }
                         }
-                    ) { page ->
-                        if (page in openFiles.indices) {
-                            val isActiveFile = page == activeFileIndex
-                            CodeEditorView(
-                                modifier = Modifier.fillMaxSize(),
-                                state = openFiles[page],
-                                viewModel = viewModel,
-                                isActiveFile = isActiveFile,
-                                expansionRatio = panelState.expansionRatio,
-                                projectPath = projectPath
-                            )
-                        } else {
+
+                        if (previewContent != null) {
+                            // 预览层盖住编辑区。用不透明底色挡住底下的编辑器,
+                            // 否则两边内容会叠在一起看不清。
                             Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(MaterialTheme.colorScheme.surface)
                             ) {
-                                CircularProgressIndicator()
+                                previewContent()
                             }
                         }
                     }
