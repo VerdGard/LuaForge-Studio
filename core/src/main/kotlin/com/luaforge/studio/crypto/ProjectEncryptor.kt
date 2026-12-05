@@ -1,5 +1,6 @@
 package com.luaforge.studio.crypto
 
+import androidx.annotation.Keep
 import java.io.File
 
 /**
@@ -123,34 +124,41 @@ interface ScriptLoader {
  *
  * **找不到时明确报错**,不要静默回退到明文 —— 那会让加密方案失效得毫无声息。
  */
+@Keep
 object EncryptorRegistry {
 
     private val encryptors = LinkedHashMap<String, ProjectEncryptor>()
     private val loaders = LinkedHashMap<String, ScriptLoader>()
 
     @Synchronized
+    @JvmStatic
     fun register(encryptor: ProjectEncryptor) {
         encryptors[encryptor.id] = encryptor
     }
 
     @Synchronized
+    @JvmStatic
     fun register(id: String, loader: ScriptLoader) {
         loaders[id] = loader
     }
 
     @Synchronized
+    @JvmStatic
     fun findEncryptor(id: String?): ProjectEncryptor? =
         if (id.isNullOrBlank()) null else encryptors[id]
 
     @Synchronized
+    @JvmStatic
     fun findLoader(id: String?): ScriptLoader? =
         if (id.isNullOrBlank()) null else loaders[id]
 
     /** 已注册的构建期方案 id(供构建日志与 MCP 查询)。 */
     @Synchronized
+    @JvmStatic
     fun encryptorIds(): List<String> = encryptors.keys.toList()
 
     /** 已注册的运行期加载器 id。 */
     @Synchronized
+    @JvmStatic
     fun loaderIds(): List<String> = loaders.keys.toList()
 }

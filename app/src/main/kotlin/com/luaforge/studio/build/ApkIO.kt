@@ -181,6 +181,10 @@ object ApkIO {
                 }
             }
         }
+        // 解压是构建的关键节点:失败时"解到哪一步"往往是唯一线索
+        com.luaforge.studio.utils.LogCatcher.i(
+            "ApkIO", "ZIP 解压完成: $zipFilePath -> $destDirectory"
+        )
     }
 
     /**

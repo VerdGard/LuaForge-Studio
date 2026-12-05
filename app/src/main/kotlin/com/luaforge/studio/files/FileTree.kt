@@ -42,7 +42,6 @@ import androidx.compose.material.icons.filled.Javascript
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -778,11 +777,11 @@ fun FileActionBottomSheet(
             Icons.Default.CreateNewFolder,
             stringResource(R.string.filetree_new_folder),
             { onCreateFolderRequest(); onDismiss() })
-        HorizontalDivider(
-            modifier = Modifier.padding(vertical = 8.dp),
-            thickness = DividerDefaults.Thickness,
-            color = DividerDefaults.color
-        )
+        // 不显式传 thickness/color:用 HorizontalDivider 的默认值。
+        // DividerDefaults 的成员在 material3 alpha→稳定版之间改过名字
+        // (Thickness/color 都变过),写死会随依赖升级编译失败;
+        // 而"分割线的默认粗细与颜色"本来就是我们要的效果。
+        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
         BottomSheetActionItem(
             Icons.Default.DriveFileRenameOutline,
             stringResource(R.string.filetree_rename),

@@ -689,6 +689,15 @@ class ApkBuilder {
                 if (storeFile.exists() && storeFile.isFile && storeFile.canRead()) {
                     if (settings.signKeyAlias.isBlank()) {
                         LogCatcher.w("ApkBuilder", "自定义签名未配置别名,回退内置签名")
+                    } else if (settings.signStorePassword.isBlank()) {
+                        // 密码为空有两种可能:用户没填,或保存的口令解密失败
+                        // (换机恢复备份、prefs 被清过)。两种都不该"用空密码去签"
+                        // —— apksigner 会报一句看不懂的 PKCS12 错误,而用户完全
+                        // 不知道问题出在设置里。这里直接说清楚并拒绝。
+                        throw IllegalStateException(
+                            "已开启自定义签名,但签名口令为空或无法读取。" +
+                                "请在「项目属性 → 签名」中重新填写签名口令后重试。"
+                        )
                     } else {
                         LogCatcher.i("ApkBuilder", "使用自定义签名文件: $path")
                         return SignConfig(
@@ -1297,6 +1306,14 @@ class ApkBuilder {
                 // 现在统一提升到 APK 该在的位置:
                 //   libs/*.dex      -> 根级 classes*.dex(交给 ART 直接加载)
                 //   lib/<abi>/*.so  -> 根级 lib/<abi>/(交给系统 linker 直接加载)
+                // 先校验加密方案声明:方案未注册/声明非法要在打包前失败,
+                // 而不是打出一个装上去就崩的包
+                val encryptorSpec = resolveEncryptorSpec(assetsDir)
+                BuildLogger.info(
+                    blog,
+                    "加密方案: " + (encryptorSpec?.let { "${it.id} v${it.version}" } ?: "未声明(无自定义加密)")
+                )
+
                 stepNanos = BuildLogger.stepBegin(blog, "75 资源合并到主包", "merge=$mergeDexEnabled")
                 if (mergeDexEnabled) {
                     mergeLibsDexToApkRoot(assetsDir, workDir)
@@ -1461,6 +1478,52 @@ class ApkBuilder {
                 "ApkBuilder",
                 "core.apk库文件加密完成: 成功 $encryptedCount 个, 失败 $failedCount 个"
             )
+        }
+
+        /**
+         * 读取并校验项目声明的自定义加密方案。
+         *
+         * ## 为什么构建期要管这件事
+         *
+         * `settings.json` 的 `encryptor` 字段是"这个包该怎么解密"的唯一声明。
+         * 构建时先解析它,能在**打包前**就发现两类问题:
+         *
+         * 1. 声明的方案在本机没有注册(用户装了别人的方案但没带实现)——
+         *    这种包打出来装到设备上必然启动失败,不如构建时就失败;
+         * 2. 声明格式非法(id 为空、写错类型)—— 同上。
+         *
+         * 没声明时返回 null,表示"无自定义加密",这是合法且最常见的情况
+         * (1.7.1 及更早的产物都没有这个字段)。
+         *
+         * @return 解析出的方案声明;未声明或读取失败时 null
+         * @throws IllegalStateException 声明存在但非法,或方案未注册
+         */
+        private fun resolveEncryptorSpec(assetsDir: File):
+            com.luaforge.studio.crypto.EncryptorSpec? {
+            val settingsFile = File(assetsDir, "settings.json")
+            if (!settingsFile.exists()) return null
+
+            val settingsMap = SettingsFile.readAsMap(settingsFile) ?: return null
+
+            val spec = try {
+                com.luaforge.studio.crypto.EncryptorSpec.fromSettings(settingsMap)
+            } catch (e: IllegalStateException) {
+                // 声明写错必须中止:静默忽略会打出一个"以为加了密、其实没有"的包
+                throw IllegalStateException("settings.json 的加密方案声明非法: ${e.message}", e)
+            } ?: return null
+
+            val registered = com.luaforge.studio.crypto.EncryptorRegistry.findEncryptor(spec.id)
+            if (registered == null) {
+                throw IllegalStateException(
+                    "settings.json 声明了加密方案 \"${spec.id}\"(version=${spec.version})," +
+                        "但本机未注册对应实现。请确认已安装该方案的插件,或移除该声明。"
+                )
+            }
+            LogCatcher.i(
+                "ApkBuilder",
+                "使用自定义加密方案: ${spec.id} v${spec.version}(实现版本 v${registered.version})"
+            )
+            return spec
         }
 
         /**

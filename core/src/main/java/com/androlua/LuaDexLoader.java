@@ -150,19 +150,59 @@ public class LuaDexLoader {
      */
     public void loadArchLibs() throws LuaException {
         File libRoot = new File(mContext.getLuaDir() + "/lib");
-        if (!libRoot.isDirectory())
-            return;
-        File abiDir = new File(libRoot, primaryAbi);
-        File[] files = abiDir.isDirectory() ? abiDir.listFiles() : libRoot.listFiles();
-        if (files == null)
-            return;
-        for (File f : files) {
-            if (f.isDirectory())
-                continue;
-            String name = f.getName();
-            if (!name.endsWith(".so"))
-                continue;
-            loadLibFrom(f, name);
+        if (libRoot.isDirectory()) {
+            File abiDir = new File(libRoot, primaryAbi);
+            File[] files = abiDir.isDirectory() ? abiDir.listFiles() : libRoot.listFiles();
+            if (files != null) {
+                for (File f : files) {
+                    if (f.isDirectory())
+                        continue;
+                    String name = f.getName();
+                    if (!name.endsWith(".so"))
+                        continue;
+                    loadLibFrom(f, name);
+                }
+            }
+        }
+
+        // 合并模式下项目 lib/ 已被搬空,上面的遍历什么也拿不到。
+        // 但 Lua 侧的 require 依赖 libCache 才能找到模块(见 import.lua 的 libsloader),
+        // 所以必须把"已随 APK 一起安装的原生库"也登记进去 —— 否则合并一开,
+        // require "cjson" 之类就全废了。
+        registerInstalledNativeLibs();
+    }
+
+    /**
+     * 把 APK 自带的原生库登记进 libCache。
+     *
+     * <p>这些 .so 由系统从 APK 的 {@code lib/<abi>/} 解出到
+     * {@code ApplicationInfo.nativeLibraryDir},可以直接按文件名 require,
+     * 不需要再复制到私有目录。
+     *
+     * <p>只登记**当前构建确实带上的**那些:合并模式下项目 lib/ 已空,
+     * 这里就是唯一的来源;未合并时上面的 loadLibFrom 已经登记过,
+     * 重复写入同一模块名无害(后写覆盖前写,路径都指向可加载位置)。
+     */
+    private void registerInstalledNativeLibs() {
+        try {
+            ApplicationInfo info = mContext.getContext().getApplicationInfo();
+            File dir = new File(info.nativeLibraryDir);
+            File[] sos = dir.listFiles();
+            if (sos == null)
+                return;
+            for (File so : sos) {
+                String name = so.getName();
+                if (!name.endsWith(".so"))
+                    continue;
+                String fn = moduleName(name);
+                // 已在别处登记过的(例如模板自带、且被 require 过的)保留原路径
+                if (!libCache.containsKey(fn)) {
+                    libCache.put(fn, so.getAbsolutePath());
+                }
+            }
+        } catch (Throwable t) {
+            // 登记失败不该阻断启动:未合并的项目走 loadLibFrom 仍然可用
+            android.util.Log.w("LuaDexLoader", "登记 APK 原生库失败: " + t.getMessage());
         }
     }
 

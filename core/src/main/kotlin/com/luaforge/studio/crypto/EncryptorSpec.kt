@@ -51,6 +51,7 @@ data class EncryptorSpec(
          * @return 未声明时返回 null(表示无自定义加密,合法)
          * @throws IllegalStateException 声明存在但格式非法
          */
+        @JvmStatic
         fun fromSettings(settings: Map<String, Any?>?): EncryptorSpec? {
             val raw = settings?.get(FIELD) ?: return null
 
@@ -84,6 +85,7 @@ data class EncryptorSpec(
         }
 
         /** 写入声明所需的 Map(供构建期回写 settings.json)。 */
+        @JvmStatic
         fun toMap(spec: EncryptorSpec): Map<String, Any?> = mapOf(
             "id" to spec.id,
             "version" to spec.version,

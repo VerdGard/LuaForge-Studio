@@ -19,13 +19,10 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material3.*
-import androidx.compose.material3.ToggleFloatingActionButtonDefaults.animateIcon
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.*
@@ -90,7 +87,7 @@ class CrashLogActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CrashLogScreen(intent: Intent) {
     val context = LocalContext.current
@@ -142,46 +139,54 @@ fun CrashLogScreen(intent: Intent) {
             )
         },
         floatingActionButton = {
-            FloatingActionButtonMenu(
-                expanded = fabMenuExpanded,
-                button = {
-                    ToggleFloatingActionButton(
-                        checked = fabMenuExpanded,
-                        onCheckedChange = { fabMenuExpanded = !fabMenuExpanded }
-                    ) {
-                        val imageVector by remember {
-                            derivedStateOf {
-                                if (checkedProgress > 0.5f) Icons.Filled.Close
-                                else Icons.Default.BugReport
-                            }
-                        }
-                        Icon(
-                            painter = rememberVectorPainter(imageVector),
-                            contentDescription = if (fabMenuExpanded) "Close menu" else "Debug menu",
-                            modifier = Modifier.animateIcon({ checkedProgress })
-                        )
-                    }
+            // 用稳定的 FAB + DropdownMenu 实现"展开式菜单"。
+            //
+            // 原先用的 FloatingActionButtonMenu / ToggleFloatingActionButton /
+            // FloatingActionButtonMenuItem 属于 Material3 的**实验性 expressive API**,
+            // 在 1.4.0 稳定版里仍是 @ExperimentalMaterial3ExpressiveApi,且这套 API
+            // 在 alpha 期间签名反复变动。崩溃日志页是"出事时唯一能看的信息"，
+            // 不该把它押在一个随时会改的 API 上。
+            Box {
+                FloatingActionButton(
+                    onClick = { fabMenuExpanded = !fabMenuExpanded }
+                ) {
+                    Icon(
+                        imageVector = if (fabMenuExpanded) Icons.Filled.Close
+                        else Icons.Filled.BugReport,
+                        contentDescription = if (fabMenuExpanded) "Close menu" else "Debug menu"
+                    )
                 }
-            ) {
-                // 复制菜单项
-                FloatingActionButtonMenuItem(
-                    onClick = {
-                        fabMenuExpanded = false
-                        ClipboardUtil.copy(context, fullErrorDetails)
-                        Toast.makeText(context, R.string.crash_info_copied, Toast.LENGTH_SHORT).show()
-                    },
-                    icon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
-                    text = { Text(stringResource(R.string.crash_info_copy_crash_log)) }
-                )
 
-                FloatingActionButtonMenuItem(
-                    onClick = {
-                        fabMenuExpanded = false
-                        activity?.let { CrashManager.closeApplication(it) }
-                    },
-                    icon = { Icon(Icons.Filled.Close, contentDescription = null) },
-                    text = { Text(stringResource(R.string.crash_info_exit_the_app)) }
-                )
+                DropdownMenu(
+                    expanded = fabMenuExpanded,
+                    onDismissRequest = { fabMenuExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.crash_info_copy_crash_log)) },
+                        leadingIcon = {
+                            Icon(Icons.Default.ContentCopy, contentDescription = null)
+                        },
+                        onClick = {
+                            fabMenuExpanded = false
+                            ClipboardUtil.copy(context, fullErrorDetails)
+                            Toast.makeText(
+                                context,
+                                R.string.crash_info_copied,
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.crash_info_exit_the_app)) },
+                        leadingIcon = {
+                            Icon(Icons.Filled.Close, contentDescription = null)
+                        },
+                        onClick = {
+                            fabMenuExpanded = false
+                            activity?.let { CrashManager.closeApplication(it) }
+                        }
+                    )
+                }
             }
         }
     ) { paddingValues ->

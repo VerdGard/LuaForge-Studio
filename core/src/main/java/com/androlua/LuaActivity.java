@@ -1562,6 +1562,30 @@ public class LuaActivity extends AppCompatActivity
     }
   }
 
+  /**
+   * 校验 {@code settings.json} 里的 {@code encryptor} 声明。
+   *
+   * <p>没声明 = 无自定义加密,合法(1.7.1 及更早的产物都是这种)。
+   * 声明了但 {@link com.luaforge.studio.crypto.EncryptorRegistry} 里没有对应
+   * 实现时抛错 —— 继续跑下去只会得到"脚本加载失败"这种无从下手的报错。
+   */
+  private void verifyEncryptorDeclaration(Map<String, Object> settings) {
+    com.luaforge.studio.crypto.EncryptorSpec spec;
+    try {
+      spec = com.luaforge.studio.crypto.EncryptorSpec.fromSettings(settings);
+    } catch (IllegalStateException e) {
+      throw new IllegalStateException("settings.json 的 encryptor 声明非法: " + e.getMessage(), e);
+    }
+    if (spec == null) return;
+
+    if (com.luaforge.studio.crypto.EncryptorRegistry.findLoader(spec.id) == null) {
+      throw new IllegalStateException(
+          "本项目使用自定义加密方案 \"" + spec.id + "\"(v" + spec.version
+              + "),但当前运行时未注册对应的解密实现,无法加载脚本。"
+              + "请安装该方案对应的插件,或改用未加密构建。");
+    }
+  }
+
   public void setDebug(boolean isDebug) {
     mDebug = isDebug;
   }
@@ -1581,6 +1605,11 @@ public class LuaActivity extends AppCompatActivity
           com.luaforge.studio.utils.JsonUtil.parseObject(
               com.luaforge.studio.utils.SettingsCipher.decrypt(
                   com.androlua.util.FileUtil.read(luaDir + "/settings.json")));
+
+      // 校验加密方案声明:声明了自定义方案但本机没有对应实现时,
+      // 后续所有 require 都读不出脚本。这里提前失败并给出可读原因,
+      // 而不是让用户面对"加载脚本失败: 二进制 chunk 损坏"这种提示。
+      verifyEncryptorDeclaration(jsonMap);
 
       Map<String, Object> application = (Map<String, Object>) jsonMap.get("application");
 
