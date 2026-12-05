@@ -67,7 +67,9 @@ if _G.THIRD_PARTY_WIDGET_SUPPORT then
     for n = 0, (ls and #ls or 0) - 1 do
       local f = ls[n]
       local name = f.getName()
-      if name:find("%.dex$") or name:find("%.jar$") then
+      -- 跳过构建期写的清单(.merged_dex/.merged_so):它们不是可加载的库,
+      -- 拿去 loadDex 只会报 "not a valid dex"
+      if name:sub(1, 1) ~= "." and (name:find("%.dex$") or name:find("%.jar$")) then
         local ok, err = pcall(function() activity.loadDex(f.getAbsolutePath()) end)
         if not ok then
           print("加载三方 dex 失败: " .. name .. " " .. tostring(err))

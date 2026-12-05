@@ -49,6 +49,20 @@ public class LuaDexLoader {
      */
     private static final String MERGED_DEX_MARKER = ".merged_dex";
 
+    /**
+     * 与 app 侧 `ApkBuilder.MERGED_SO_MARKER` 必须一致。
+     *
+     * <p>构建期写入"哪些项目原生库被提升到了 APK 根级 lib/"。运行时只登记
+     * 清单里的这些模块,而**不是**把 {@code nativeLibraryDir} 里所有 .so 都
+     * 当成 Lua 模块 —— 那里还有模板支撑库与第三方库,按文件名猜模块名会把
+     * {@code require "androidx.appcompat..."} 误配到 {@code libandroidx_*.so},
+     * 报 "undefined symbol: luaopen_androidx_..."。
+     */
+    private static final String MERGED_SO_MARKER = ".merged_so";
+
+    /** 已提升到 APK 根级的原生库名单(懒解析,只读一次)。 */
+    private java.util.Set<String> mergedSoCache;
+
     /** 已合并到宿主 APK 的 dex 名单(懒解析,只读一次)。 */
     private java.util.Set<String> mergedDexNames;
 
@@ -111,7 +125,8 @@ public class LuaDexLoader {
                 if (f.isDirectory())
                     continue;
                 // 合并清单不是可加载的库,跳过(否则会拿它当 dex 去开)
-                if (MERGED_DEX_MARKER.equals(f.getName()))
+                if (MERGED_DEX_MARKER.equals(f.getName())
+                        || MERGED_SO_MARKER.equals(f.getName()))
                     continue;
                 String name = f.getName();
                 if (name.endsWith(".so")) {
@@ -184,26 +199,19 @@ public class LuaDexLoader {
      * 重复写入同一模块名无害(后写覆盖前写,路径都指向可加载位置)。
      */
     private void registerInstalledNativeLibs() {
+        java.util.Set<String> declared = mergedSoNames();
+        if (declared.isEmpty())
+            return;
+
         try {
-            ApplicationInfo info = mContext.getContext().getApplicationInfo();
-            File dir = new File(info.nativeLibraryDir);
-            File[] sos = dir.listFiles();
-            if (sos == null)
-                return;
-            for (File so : sos) {
-                String name = so.getName();
-                if (!name.endsWith(".so"))
+            // 系统把 APK 根级 lib/<abi>/ 解出到这里
+            File dir = new File(mContext.getContext().getApplicationInfo().nativeLibraryDir);
+            for (String name : declared) {
+                File so = new File(dir, name);
+                if (!so.isFile())
                     continue;
-                // 跳过**不是 Lua 模块**的库:载荷容器、以及其它纯 JNI 支撑库。
-                // 它们的文件名也会被 moduleName 切成"模块名",但没有任何脚本会
-                // require 它们,登记进来只会污染 libCache,还可能让
-                // `require "luaforge_payload"` 这类笔误"看似成功"地返回一个
-                // 打不开的句柄。
-                if (name.startsWith("libluaforge_")) {
-                    continue;
-                }
                 String fn = moduleName(name);
-                // 已在别处登记过的(例如模板自带、且被 require 过的)保留原路径
+                // 已在别处登记过的保留原路径
                 if (!libCache.containsKey(fn)) {
                     libCache.put(fn, so.getAbsolutePath());
                 }
@@ -212,6 +220,34 @@ public class LuaDexLoader {
             // 登记失败不该阻断启动:未合并的项目走 loadLibFrom 仍然可用
             android.util.Log.w("LuaDexLoader", "登记 APK 原生库失败: " + t.getMessage());
         }
+    }
+
+    /** 读取构建期写下的"已提升到 APK 根级的原生库"清单;没有则返回空集。 */
+    private java.util.Set<String> mergedSoNames() {
+        if (mergedSoCache != null)
+            return mergedSoCache;
+
+        java.util.Set<String> names = new java.util.LinkedHashSet<>();
+        try {
+            File marker = new File(mContext.getLuaDir() + "/libs/" + MERGED_SO_MARKER);
+            if (marker.isFile()) {
+                try (java.io.BufferedReader br = new java.io.BufferedReader(
+                        new java.io.InputStreamReader(
+                                new java.io.FileInputStream(marker), java.nio.charset.StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = br.readLine()) != null) {
+                        String trimmed = line.trim();
+                        if (!trimmed.isEmpty()) {
+                            names.add(trimmed);
+                        }
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            android.util.Log.w("LuaDexLoader", "读取原生库清单失败: " + t.getMessage());
+        }
+        mergedSoCache = names;
+        return names;
     }
 
     /** 从指定 .so 文件加载并按模块名缓存(供 `require` 使用)。 */

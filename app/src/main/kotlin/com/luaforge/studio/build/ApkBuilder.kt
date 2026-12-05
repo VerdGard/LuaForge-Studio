@@ -2625,6 +2625,17 @@ class ApkBuilder {
          */
         private const val MERGED_DEX_MARKER = ".merged_dex"
 
+        /**
+         * 记录"哪些项目原生库被提升到了 APK 根级 lib/"。
+         *
+         * 运行时靠它决定 libCache 里该登记哪些模块。**不能**在运行时扫
+         * `nativeLibraryDir` 全量登记:那里既有模板自带的支撑库、也有第三方
+         * 库(如 `libandroidx_*.so`),而 import.lua 的模块名匹配只取 require
+         * 名的首段,会把 `require "androidx.appcompat.widget.X"` 误配到
+         * `libandroidx_*.so` 上,报 "undefined symbol: luaopen_androidx_..."。
+         */
+        private const val MERGED_SO_MARKER = ".merged_so"
+
         private fun mergeLibsDexToApkRoot(assetsDir: File, workDir: File) {
             val libsDir = File(assetsDir, "libs")
             if (!libsDir.exists() || !libsDir.isDirectory) return
@@ -2713,6 +2724,7 @@ class ApkBuilder {
             }
 
             var merged = 0
+            val mergedNames = ArrayList<String>()
             for (abi in allowedAbis) {
                 val srcDir = File(assetsLibRoot, abi)
                 if (!srcDir.isDirectory) continue
@@ -2733,6 +2745,7 @@ class ApkBuilder {
                     runCatching {
                         so.copyTo(dst, overwrite = true)
                         so.delete()
+                        mergedNames.add(so.name)
                         merged++
                     }.onFailure {
                         LogCatcher.w("ApkBuilder", "提升原生库失败: ${so.name} ${it.message}")
@@ -2758,6 +2771,7 @@ class ApkBuilder {
                     runCatching {
                         so.copyTo(File(dstDir, so.name), overwrite = true)
                         so.delete()
+                        mergedNames.add(so.name)
                         merged++
                     }.onFailure {
                         LogCatcher.w("ApkBuilder", "提升扁平原生库失败: ${so.name} ${it.message}")
@@ -2770,6 +2784,23 @@ class ApkBuilder {
             }
 
             if (merged > 0) {
+                // 写一份清单给运行时:它据此只登记**项目自己带来的**原生库,
+                // 而不是把 APK 里所有 .so 都当成 Lua 模块。
+                runCatching {
+                    // 放在 libs/ 而不是 lib/:lib/ 的各 ABI 子目录会被"搬空后删除"
+                    // 的逻辑清掉,清单留在那里有丢失风险;libs/ 始终保留。
+                    val markerDir = File(assetsDir, "libs")
+                    markerDir.mkdirs()
+                    File(markerDir, MERGED_SO_MARKER)
+                        .writeText(mergedNames.distinct().joinToString("\n"), Charsets.UTF_8)
+                    LogCatcher.i(
+                        "ApkBuilder",
+                        "已写入原生库合并清单: $MERGED_SO_MARKER(${mergedNames.size} 项)"
+                    )
+                }.onFailure {
+                    LogCatcher.w("ApkBuilder", "写入原生库清单失败: ${it.message}")
+                }
+
                 LogCatcher.i("ApkBuilder", "已提升 $merged 个项目原生库到 APK 根级 lib/")
             } else {
                 LogCatcher.i("ApkBuilder", "项目 lib/ 下没有可提升的 .so")

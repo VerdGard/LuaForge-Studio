@@ -29,6 +29,13 @@ import java.util.zip.ZipOutputStream
  */
 object ApkIO {
 
+    /**
+     * 以点开头、但**必须**打进产物的文件名。
+     *
+     * 构建期清单是运行时的关键输入,不能因为 `File.isHidden` 就丢掉。
+     */
+    private val MUST_PACK_DOTFILES = setOf(".merged_dex", ".merged_so")
+
     /** 读整个文件。JDK 8 兼容写法(不用 Files.readAllBytes,保持与既有风格一致)。 */
     @JvmStatic
     fun readBytes(file: File): ByteArray {
@@ -226,7 +233,13 @@ object ApkIO {
      * - 根目录自身不写条目(relativePath 为空时跳过)。
      */
     private fun compressRecursive(file: File, relativePath: String, zos: ZipOutputStream) {
-        if (file.isHidden) return
+        // 跳过隐藏文件(.git / .idea 等不该进 APK)。
+        //
+        // 但有一类"点开头"的文件**必须**打进去:构建期自己写的清单
+        // (`.merged_dex`)。它用来告诉运行时"这些 libs/*.dex 已经被合并进
+        // 宿主 APK 了",若被当作隐藏文件跳过,运行时就仍按原路径找文件,
+        // 报 "X.dex not found"。
+        if (file.isHidden && !MUST_PACK_DOTFILES.contains(file.name)) return
 
         if (file.isDirectory) {
             var dirPath = relativePath
