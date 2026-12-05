@@ -476,7 +476,6 @@ fun AttributeScreen(
                             value = iconPath,
                             onValueChange = {},
                             readOnly = true,
-                            singleLine = true,
                             label = { Text(stringResource(R.string.attribute_icon_path)) },
                             shape = MaterialTheme.shapes.small,
                             trailingIcon = {
@@ -959,7 +958,6 @@ fun PermissionSelectionSheet(
         OutlinedTextField(
             value = searchQuery,
             onValueChange = onSearchQueryChange,
-            singleLine = true,
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(focusRequester),
