@@ -147,9 +147,15 @@ private fun MarkdownPreview(text: String, modifier: Modifier = Modifier) {
         },
         modifier = modifier.fillMaxSize(),
         update = { view ->
-            // 主题变化后 WebView 不会自己重绘,必须先重设主题再灌内容
+            // 与 WebPreview 同样的去重:update 每次重组都会跑,而 loadFromText
+            // 会重建整篇文档的 DOM —— 每帧重灌就是"预览闪一下"的直接原因。
+            // 只有主题变了、或正文真的变了才重新渲染。
             view.applyTheme(isDark, palette)
-            view.loadFromText(text)
+            val key = (if (isDark) "d" else "l") + palette.hashCode() + '\u0000' + text
+            if (view.tag != key) {
+                view.tag = key
+                view.loadFromText(text)
+            }
         }
     )
 }

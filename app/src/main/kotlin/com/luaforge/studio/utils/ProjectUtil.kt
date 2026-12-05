@@ -152,10 +152,10 @@ object ProjectUtil {
         val nextCode = ((currentCode.toIntOrNull() ?: 0) + 1).coerceAtLeast(1).toString()
 
         try {
-            val jsonMap = JsonUtil.parseObject(settingsFile.readText()).toMutableMap()
+            val jsonMap = JsonUtil.parseObject(SettingsFile.readText(settingsFile)).toMutableMap()
             jsonMap["versionName"] = dateName
             jsonMap["versionCode"] = nextCode
-            settingsFile.writeText(org.json.JSONObject(jsonMap).toString(4))
+            SettingsFile.write(settingsFile, org.json.JSONObject(jsonMap).toString(4))
         } catch (e: Exception) {
             LogCatcher.e("ProjectUtil", "写回自动版本号失败(本次构建仍使用新版本号)", e)
         }
@@ -404,7 +404,7 @@ object ProjectUtil {
         debugMode: Boolean
     ) {
         try {
-            val jsonString = settingsFile.readText()
+            val jsonString = SettingsFile.readText(settingsFile)
             val jsonMap = JsonUtil.parseObject(jsonString).toMutableMap()
 
             // 更新包名
@@ -419,7 +419,7 @@ object ProjectUtil {
 
             // 写回文件 - 使用格式化输出（缩进4个空格）
             val updatedJson = JSONObject(jsonMap).toString(4)
-            settingsFile.writeText(updatedJson)
+            SettingsFile.write(settingsFile, updatedJson)
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -436,7 +436,7 @@ object ProjectUtil {
         globalUtils: List<String>
     ) {
         try {
-            val jsonString = settingsFile.readText()
+            val jsonString = SettingsFile.readText(settingsFile)
             val jsonMap = JsonUtil.parseObject(jsonString).toMutableMap()
 
             // 更新包名
@@ -465,7 +465,7 @@ object ProjectUtil {
 
             // 写回文件 - 使用格式化输出（缩进4个空格）
             val updatedJson = JSONObject(jsonMap).toString(4)
-            settingsFile.writeText(updatedJson)
+            SettingsFile.write(settingsFile, updatedJson)
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -529,7 +529,7 @@ object ProjectUtil {
         try {
             // 使用格式化输出（缩进4个空格）
             val jsonString = JSONObject(settings as Map<*, *>).toString(4)
-            settingsFile.writeText(jsonString)
+            SettingsFile.write(settingsFile, jsonString)
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -603,7 +603,7 @@ object ProjectUtil {
             if (!settingsFile.exists() || !settingsFile.isFile) {
                 "icon.png"
             } else {
-                val jsonMap = JsonUtil.parseObject(settingsFile.readText())
+                val jsonMap = JsonUtil.parseObject(SettingsFile.readText(settingsFile))
                 ((jsonMap["iconPath"] as? String) ?: (jsonMap["icon"] as? String) ?: "icon.png")
                     .trim()
             }
@@ -631,7 +631,7 @@ object ProjectUtil {
                 val settingsFile = File(projectDir, "settings.json")
                 if (settingsFile.exists() && settingsFile.isFile) {
                     try {
-                        val jsonString = settingsFile.readText()
+                        val jsonString = SettingsFile.readText(settingsFile)
                         val jsonMap = JsonUtil.parseObject(jsonString)
                         info["settings"] = jsonMap
 

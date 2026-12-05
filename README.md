@@ -56,6 +56,41 @@
     这才是"关闭后滑不动"的真正原因
   - 「通知」卡只在保活开启时出现,避免出现一张只有说明文字的空卡
 
+- **布局助手:控件清单大修 + 保存按钮跟随主题**
+  - 删掉源码里根本不存在的 `FlexibleListView`、`NumberProgressBar`（点了必然崩）
+  - 修正「中文显示名」与「类名」两张表**错位**的老问题：`wds` 与 `wds2` 分组条数不一致，
+    导致点某些中文名插入的是别的控件。现已逐组对齐，10 个分类全部一一对应
+  - 补上 `WebView`（解析为运行时的 `LuaWebView`，带 Lua 侧 js 桥）
+  - 补上 `MarkdownView`（仅布局助手内可用，属 IDE 本体，项目里引用会 ClassNotFound，
+    文档已注明）
+  - 右上角「保存」图标改为按 `?attr/textColorPrimary` 着色，深色主题下不再黑底黑字
+- **旧兼容接口全部移除**
+  - 删除裸全局 `get/post/upload/download` 网络别名（它们抢占极通用的全局名，
+    用户自定义同名函数会与之冲突）。现在只用 `Https.get` 等表形式
+  - 删除 MCP 元数据里对应的"兼容别名"条目、`@Deprecated` 的 `LOG_FILE_PATH` 常量
+  - 内嵌的 AOSP / sora-editor 第三方源码不动
+- **settings.json 落盘加密**
+  - 格式 `LFSET1:<Base64(IV||AES-256-GCM 密文+tag)>`；选 GCM 是因为它自带完整性校验，
+    tag 不匹配即抛错，正好覆盖"配置文件被篡改"这个首要场景
+  - 读取宽松（明文/密文都吃）、写入一律加密；所有读写收进 `SettingsFile` 门面，
+    避免漏改一处导致"IDE 改了设置但运行时不生效"
+  - 运行时 `LuaActivity.initENV` 同步解密后再解析，否则标题、debugmode、
+    global_utils 全部失效
+  - 先写临时文件再改名：中途被杀不会留下半个 JSON 把项目设置弄坏
+- **编辑器预览保留标签栏、消除闪屏**
+  - 预览从"在编辑器上盖一层"改为 `FileTabView` 的 `previewContent` 参数，
+    只替换编辑区 —— 标签栏因此始终可见，也就随时能换文件
+  - 闪屏根因是 `AndroidView.update` 每次重组都重新 `loadFromText`，把整篇文档的 DOM
+    重建一遍；现在按（主题 + 正文）做去重，只有真变了才重渲染
+- **新增 `devdoc/ENCRYPTION.md`:自研加密开发指南**
+  - 先讲威胁模型（能防谁、防不住谁），再讲仓库现有三层机制（字节码保护 /
+    `libdecrypt.so` 容器 / settings.json AES-GCM）
+  - 七个可落地方案：控制流平坦化、多壳嵌套、符号表情混淆、字符串常量加密、
+    指令加花、so 壳、dex 抽离，每个都给出实现位置与坑
+  - 强调可插拔：`ProjectEncryptor`（构建期）+ `ScriptLoader`（运行期）两个接口，
+    并在 `settings.json` 里声明方案 id 与版本
+  - 附完整可运行的 ChaCha20 容器加密示例（含"先验签再解密"的顺序说明）
+
 ### 修复
 
 - **编辑器进度条偶发不消失**

@@ -117,6 +117,9 @@ local classNames = {
   "android.widget.Toast",
   "android.widget.Toolbar",
   "android.widget.VideoView",
+  -- WebView 用运行时自己的 LuaWebView:它继承 android.webkit.WebView,
+  -- 额外支持 Lua 侧的 js 桥与下载拦截。布局里写 WebView 即指向它。
+  "com.androlua.LuaWebView",
   "android.widget.ViewAnimator",
   "android.widget.ViewFlipper",
   "android.widget.ViewSwitcher",
@@ -126,9 +129,16 @@ local classNames = {
   "com.google.android.material.floatingtoolbar.FloatingToolbarLayout",
   "com.google.android.material.button.MaterialButtonGroup",
   "com.google.android.material.search.SearchBar",
-  "com.luaforge.studio.widget.textfield.MaterialTextField"
+  "com.luaforge.studio.widget.textfield.MaterialTextField",
+  -- 布局助手运行在 IDE 内部(app 模块),可直接用 IDE 自己的预览控件
+  "com.luaforge.studio.ui.components.MarkdownView"
 }
 
 for _, v in ipairs(classNames) do
   importClass(v)
 end
+
+-- 别名:布局里写 WebView 时指向运行时的 LuaWebView。
+-- 不直接改 importClass 的短名推导,是因为短名规则取全限定名的最后一段,
+-- 对 LuaWebView 只能得到 LuaWebView;而用户与文档里都用 WebView 这个通用名。
+if LuaWebView ~= nil then _G.WebView = LuaWebView end

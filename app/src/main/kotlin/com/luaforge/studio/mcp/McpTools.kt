@@ -5,34 +5,43 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.util.Base64
 import androidx.core.content.FileProvider
 import com.androlua.LuaActivity
 import com.androlua.LuaFunctionRegistrar
 import com.androlua.LuaLexer
 import com.androlua.LuaTokenTypes
-import com.luaforge.studio.langs.lua.tools.CompleteHashmapUtils
-import com.luaforge.studio.ui.editor.backupProject
-import com.luaforge.studio.ui.editor.viewmodel.EditorViewModel
 import com.luaforge.studio.build.PackageMode
+import com.luaforge.studio.langs.lua.tools.CompleteHashmapUtils
+import com.luaforge.studio.session.SessionHooks
+import com.luaforge.studio.ui.editor.backupProject
 import com.luaforge.studio.ui.editor.buildProject
 import com.luaforge.studio.ui.editor.getAppNameFromSettings
+import com.luaforge.studio.ui.editor.viewmodel.EditorViewModel
 import com.luaforge.studio.ui.project.TemplateItem
-import com.luaforge.studio.session.SessionHooks
 import com.luaforge.studio.ui.settings.SettingsManager
 import com.luaforge.studio.utils.AppPaths
 import com.luaforge.studio.utils.ConsoleUtil
-import com.luaforge.studio.utils.JsonUtil
-import com.luaforge.studio.utils.LuaParserUtil
 import com.luaforge.studio.utils.FileUtil
+import com.luaforge.studio.utils.JsonUtil
 import com.luaforge.studio.utils.LogCatcher
 import com.luaforge.studio.utils.LogFileAccess
+import com.luaforge.studio.utils.LuaParserUtil
 import com.luaforge.studio.utils.ProjectFileIO
 import com.luaforge.studio.utils.ProjectUtil
+import com.luaforge.studio.utils.SettingsFile
 import com.luaforge.studio.widget.BuiltinWidgets
 import com.luajava.LuaObject
 import com.luajava.LuaState
 import com.luajava.LuaStateFactory
 import dalvik.system.DexClassLoader
+import java.io.File
+import java.lang.reflect.Constructor
+import java.lang.reflect.InvocationTargetException
+import java.lang.reflect.Method
+import java.lang.reflect.Modifier
+import java.util.Locale
+import java.util.zip.ZipFile
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -40,14 +49,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
-import android.util.Base64
-import java.io.File
-import java.util.Locale
-import java.util.zip.ZipFile
-import java.lang.reflect.Constructor
-import java.lang.reflect.InvocationTargetException
-import java.lang.reflect.Method
-import java.lang.reflect.Modifier
 
 /**
  * MCP 工具集:把编辑器的全部能力(读写代码、调试运行、编译构建、日志等)暴露为 MCP 工具。
@@ -3545,7 +3546,7 @@ object McpTools {
     private fun readGlobalUtils(settingsFile: File): List<String> {
         if (!settingsFile.exists() || !settingsFile.isFile) return emptyList()
         return try {
-            val map = JsonUtil.parseObject(settingsFile.readText())
+            val map = JsonUtil.parseObject(SettingsFile.readText(settingsFile))
             val raw = map["global_utils"] as? List<*>
             raw?.mapNotNull { it?.toString()?.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
         } catch (e: Exception) {
@@ -3614,7 +3615,7 @@ object McpTools {
                     "registeredFunctions 按当前 settings.json 推导运行时会注册的 Lua 全局函数;" +
                         "overrides 表示同名函数被后注册者覆盖;" +
                         "http 函数注册在全局表 Https 下(Https.get/Https.post/Https.upload/Https.download);" +
-                        "旧写法裸名 get/post/upload/download 仅在名字未被占用时注册为兼容别名;" +
+                        "裸全局名 get/post/upload/download 自 1.7.1 起已移除,调用会得到 nil;" +
                         "修改 global_utils 后需重新运行项目才生效。调用请用 call_global_util。"
                 )
                 .toString(2)
@@ -4209,7 +4210,8 @@ object McpTools {
     private val CORE_DEV_DOCS = listOf(
         "SKILL.md" to "首要入口:控件复用铁律、Lua 运行时、MCP 工具清单与端到端流程",
         "MCP.md" to "MCP 协议细节与全部工具的参数参考",
-        "NETWORK.md" to "网络权限与自动申请、两条 Lua 网络通道(Http / Https)"
+        "NETWORK.md" to "网络权限与自动申请、两条 Lua 网络通道(Http / Https)",
+        "ENCRYPTION.md" to "自研代码加密开发指南:威胁模型、现有机制、控制流平坦化/多壳/符号混淆等方案与可插拔接入"
     )
 
     /** 控件/运行时参考文档(与 assets/doc 保持一致)。 */

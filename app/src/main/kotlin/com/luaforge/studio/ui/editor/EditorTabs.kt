@@ -81,6 +81,14 @@ fun FileTabView(
     panelState: DraggablePanelState,
     onOpenFileTree: () -> Unit = {},
     projectPath: String = "",
+    /**
+     * 非空时用它**替换**编辑区内容(标签栏保持不动)。
+     *
+     * 预览层之所以从这里注入而不是在外部盖一层 Box:盖层会连标签栏一起遮住,
+     * 用户就换不了文件了;而且覆盖层与编辑器的尺寸不同,切换时还会引起
+     * 一次重新布局(那正是"闪一下"的来源)。
+     */
+    previewContent: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val openFiles = viewModel.openFiles
@@ -448,7 +456,16 @@ fun FileTabView(
                         modifier = Modifier.alpha(dividerAlpha)
                     )
 
-                    HorizontalPager(
+                    if (previewContent != null) {
+                        // 预览态:只替换编辑区,标签栏与分隔线保持原样
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                        ) {
+                            previewContent()
+                        }
+                    } else HorizontalPager(
                         state = pagerState,
                         modifier = Modifier
                             .fillMaxWidth()

@@ -1,7 +1,7 @@
 package com.luaforge.studio.ui.editor.viewmodel
 
-import android.graphics.Paint
 import android.content.Context
+import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.view.ViewGroup
@@ -15,31 +15,32 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.luaforge.studio.ui.editor.persistence.ProjectEditorStateManager
+import com.androlua.LuaFunctionRegistrar
 import com.luaforge.studio.langs.lua.LuaIncrementalAnalyzeManager
 import com.luaforge.studio.langs.lua.LuaLanguage
 import com.luaforge.studio.langs.lua.completion.CompletionName
 import com.luaforge.studio.langs.lua.completion.ProjectFunctionScanner
 import com.luaforge.studio.ui.editor.EditorColorSchemeManager
+import com.luaforge.studio.ui.editor.persistence.ProjectEditorStateManager
 import com.luaforge.studio.ui.settings.FontManager
 import com.luaforge.studio.ui.settings.SettingsData
 import com.luaforge.studio.ui.settings.SettingsManager
-import com.androlua.LuaFunctionRegistrar
-import com.luaforge.studio.utils.LogCatcher
 import com.luaforge.studio.utils.JsonUtil
+import com.luaforge.studio.utils.LogCatcher
 import com.luaforge.studio.utils.NonBlockingToastState
 import com.luaforge.studio.utils.ProjectFileIO
+import com.luaforge.studio.utils.SettingsFile
 import io.github.rosemoe.sora.event.SelectionChangeEvent
 import io.github.rosemoe.sora.event.SubscriptionReceipt
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.EditorSearcher
 import io.github.rosemoe.sora.widget.component.EditorAutoCompletion
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
+import java.io.File
+import kotlinx.coroutines.Dispatchers as KotlinDispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import kotlinx.coroutines.Dispatchers as KotlinDispatchers
 
 data class CodeEditorState(
     val file: File,
@@ -800,7 +801,7 @@ class EditorViewModel : ViewModel(), CompletionDataManager.OnCompletionDataListe
             if (!settingsFile.exists()) {
                 emptyMap()
             } else {
-                val map = JsonUtil.parseObject(settingsFile.readText())
+                val map = JsonUtil.parseObject(SettingsFile.readText(settingsFile))
                 val selected = (map["global_utils"] as? List<*>)
                     ?.mapNotNull { it?.toString()?.trim() }
                     ?.filter { it.isNotEmpty() }

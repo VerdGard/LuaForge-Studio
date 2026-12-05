@@ -1,13 +1,14 @@
 package com.luaforge.studio.build
 
 import android.content.Context
-import org.json.JSONObject
+import com.android.tools.r8.D8
 import com.luaforge.studio.build.maven.*
 import com.luaforge.studio.ui.settings.AbiTarget
 import com.luaforge.studio.ui.settings.SettingsManager
 import com.luaforge.studio.utils.ConsoleUtil
 import com.luaforge.studio.utils.JsonUtil
 import com.luaforge.studio.utils.LogCatcher
+import com.luaforge.studio.utils.SettingsFile
 import com.luajava.LuaState
 import com.luajava.LuaStateFactory
 import java.io.*
@@ -16,10 +17,9 @@ import java.util.jar.JarEntry
 import java.util.jar.JarOutputStream
 import java.util.regex.Pattern
 import java.util.zip.*
-// ECJ 和 D8 依赖
-import org.eclipse.jdt.internal.compiler.batch.Main as EcjMain
-import com.android.tools.r8.D8
 import kotlinx.coroutines.runBlocking
+import org.eclipse.jdt.internal.compiler.batch.Main as EcjMain
+import org.json.JSONObject
 
 /**
  * APK 构建类型。
@@ -1470,13 +1470,13 @@ class ApkBuilder {
             }
 
             try {
-                val parsed = JsonUtil.parseObject(settingsFile.readText())
+                val parsed = JsonUtil.parseObject(SettingsFile.readText(settingsFile))
                 val jsonMap = parsed.toMutableMap()
                 val application = JsonUtil.asMutableMap(jsonMap["application"]) ?: mutableMapOf()
                 application["debugmode"] = debugOverride
                 jsonMap["application"] = application
 
-                settingsFile.writeText(JSONObject(jsonMap).toString(4))
+                SettingsFile.write(settingsFile, JSONObject(jsonMap).toString(4))
                 LogCatcher.i("ApkBuilder", "已覆盖 settings.json 调试模式: $debugOverride")
             } catch (e: Exception) {
                 // 不做静默降级:调试模式错误会让用户拿到与预期不符的包

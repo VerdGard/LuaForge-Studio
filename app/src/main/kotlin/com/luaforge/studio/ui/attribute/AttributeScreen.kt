@@ -2,6 +2,7 @@ package com.luaforge.studio.ui.attribute
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Environment
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -44,14 +45,14 @@ import com.luaforge.studio.ui.project.globalUtilsOptions
 import com.luaforge.studio.utils.JsonUtil
 import com.luaforge.studio.utils.LogCatcher
 import com.luaforge.studio.utils.NonBlockingToastState
+import com.luaforge.studio.utils.SettingsFile
 import com.luaforge.studio.utils.TransitionUtil
+import java.io.File
+import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import android.os.Environment
-import java.io.File
-import java.io.FileOutputStream
 
 // 权限项数据类（使用 mutableStateOf 以便立即触发重组）
 class PermissionItem(
@@ -209,7 +210,7 @@ fun AttributeScreen(
             val settingsFile = File(projectPath, "settings.json")
             if (settingsFile.exists()) {
                 try {
-                    val jsonString = settingsFile.readText()
+                    val jsonString = SettingsFile.readText(settingsFile)
                     val jsonMap = JsonUtil.parseObject(jsonString)
 
                     label = (jsonMap["application"] as? Map<*, *>)?.get("label") as? String ?: File(
@@ -245,7 +246,7 @@ fun AttributeScreen(
                         val safeMap = jsonMap.toMutableMap()
                         safeMap["iconPath"] = iconPath
                         try {
-                            settingsFile.writeText(JsonUtil.toFormattedString(safeMap, 4))
+                            SettingsFile.write(settingsFile, JsonUtil.toFormattedString(safeMap, 4))
                             LogCatcher.i("AttributeScreen", "图标路径越界，已恢复默认")
                         } catch (e: Exception) {
                             LogCatcher.e("AttributeScreen", "回写修复后的图标路径失败", e)
@@ -280,7 +281,7 @@ fun AttributeScreen(
         withContext(Dispatchers.IO) {
                     val settingsFile = File(projectPath, "settings.json")
                     val jsonMap: MutableMap<String, Any?> = if (settingsFile.exists()) {
-                        val parsed = JsonUtil.parseObject(settingsFile.readText())
+                        val parsed = JsonUtil.parseObject(SettingsFile.readText(settingsFile))
                         JsonUtil.asMutableMap(parsed) ?: mutableMapOf()
                     } else {
                         mutableMapOf()
@@ -320,7 +321,7 @@ fun AttributeScreen(
                     jsonMap["global_utils"] = checkedUtils
 
                     val updatedJson = JsonUtil.toFormattedString(jsonMap, 4)
-                    settingsFile.writeText(updatedJson)
+                    SettingsFile.write(settingsFile, updatedJson)
         }
     }
 

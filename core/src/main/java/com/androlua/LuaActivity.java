@@ -1574,9 +1574,13 @@ public class LuaActivity extends AppCompatActivity
       LuaObject env = L.getLuaObject(-1);
       L.setUpValue(-2, 1);
 
+      // settings.json 落盘时是加密的(见 SettingsCipher),必须先解密再解析。
+      // 直接 read 出来会是 "LFSET1:..." 这样的密文,parseObject 立刻失败,
+      // 表现为"应用标题变成 null、debugmode 失效、global_utils 不注册"。
       Map<String, Object> jsonMap =
           com.luaforge.studio.utils.JsonUtil.parseObject(
-              com.androlua.util.FileUtil.read(luaDir + "/settings.json"));
+              com.luaforge.studio.utils.SettingsCipher.decrypt(
+                  com.androlua.util.FileUtil.read(luaDir + "/settings.json")));
 
       Map<String, Object> application = (Map<String, Object>) jsonMap.get("application");
 

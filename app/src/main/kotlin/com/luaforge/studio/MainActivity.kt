@@ -7,15 +7,14 @@
 package com.luaforge.studio
 
 import android.annotation.SuppressLint
+import android.app.LocaleManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
-import android.app.LocaleManager
 import android.os.LocaleList
-import androidx.core.content.getSystemService
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -57,20 +56,21 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
-import androidx.core.view.WindowCompat
+import androidx.core.content.getSystemService
 import androidx.core.os.LocaleListCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import coil.compose.SubcomposeAsyncImage
-import com.luaforge.studio.ui.editor.persistence.EditorStateUtil
-import com.luaforge.studio.ui.about.AboutScreen
-import com.luaforge.studio.ui.mcp.McpScreen
 import com.luaforge.studio.mcp.McpManager
 import com.luaforge.studio.session.SessionHooks
+import com.luaforge.studio.ui.about.AboutScreen
 import com.luaforge.studio.ui.components.FilePickerDialog
 import com.luaforge.studio.ui.components.SelectionMode
 import com.luaforge.studio.ui.components.Toast
 import com.luaforge.studio.ui.components.tvFocusHighlight
 import com.luaforge.studio.ui.editor.CodeEditScreen
+import com.luaforge.studio.ui.editor.persistence.EditorStateUtil
+import com.luaforge.studio.ui.mcp.McpScreen
 import com.luaforge.studio.ui.project.NewProjectScreen
 import com.luaforge.studio.ui.settings.DarkMode
 import com.luaforge.studio.ui.settings.SettingsManager
@@ -83,9 +83,9 @@ import com.luaforge.studio.ui.welcome.WelcomeScreen
 import com.luaforge.studio.ui.welcome.saveWelcomeCompleted
 import com.luaforge.studio.ui.welcome.shouldShowWelcomeScreen
 import com.luaforge.studio.utils.*
+import com.luaforge.studio.utils.SettingsFile
 import io.github.tarifchakder.ktoast.ToastData
 import io.github.tarifchakder.ktoast.ToastHost
-import kotlinx.coroutines.*
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -94,6 +94,7 @@ import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.*
 
 // 屏幕枚举
 enum class AppScreen {
@@ -1291,7 +1292,7 @@ fun ProjectCard(
                 val settingsFile = File(projectDir, "settings.json")
                 if (settingsFile.exists() && settingsFile.isFile) {
                     try {
-                        val jsonString = settingsFile.readText()
+                        val jsonString = SettingsFile.readText(settingsFile)
                         val jsonMap = JsonUtil.parseObject(jsonString)
 
                         val label =

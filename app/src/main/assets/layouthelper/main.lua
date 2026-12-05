@@ -492,10 +492,43 @@ local function save()
   activity.finish()
 end
 
+-- 保存图标:drawable 里写的是 #ff000000,深色主题下会变成"黑底黑字"看不见。
+-- 菜单项图标不会自动跟随主题着色,必须显式给 tint。
+-- 取色走主题属性 textColorPrimary:它是工具栏前景色的标准来源,
+-- 浅色/深色主题下都会解析成与背景对比度足够的颜色。
+local function themedSaveIcon()
+  local ColorStateList = bindClass "android.content.res.ColorStateList"
+  local TypedValue = bindClass "android.util.TypedValue"
+  local R = bindClass "com.luaforge.studio.R"
+
+  local icon = activity.getResources().getDrawable(R.drawable.ic_content_save_outline, activity.getTheme())
+
+  -- 用主题属性解析取色,而不是 MaterialColors.getColor —— 后者的重载在不同
+  -- material 版本间不一致,反射调用容易踩到"参数不匹配"。
+  -- textColorPrimary 在 actionBarStyle 里就是标题与图标的颜色。
+  local ok, color = pcall(function()
+    local tv = TypedValue()
+    local resolved = activity.getTheme().resolveAttribute(
+      bindClass("android.R").attr.textColorPrimary, tv, true)
+    if not resolved then return nil end
+    if tv.type >= TypedValue.TYPE_FIRST_COLOR_INT and tv.type <= TypedValue.TYPE_LAST_COLOR_INT then
+      return tv.data
+    end
+    -- 引用型(指向另一个 color 资源)时再解一层
+    return activity.getResources().getColor(tv.resourceId, activity.getTheme())
+  end)
+
+  if ok and color then
+    -- setTintList 保留图标形状与抗锯齿,只替换颜色
+    icon.setTintList(ColorStateList.valueOf(color))
+  end
+  return icon
+end
+
 function onCreateOptionsMenu(menu)
   menu.add("保存")
   .setShowAsAction(2)
-  .setIcon(bindClass "com.luaforge.studio.R".drawable.ic_content_save_outline)
+  .setIcon(themedSaveIcon())
   .onMenuItemClick = function()
     save()
   end

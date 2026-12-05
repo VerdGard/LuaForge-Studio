@@ -73,6 +73,15 @@
 | 短名 | 说明 | 文档 |
 | --- | --- | --- |
 | `MaterialTextField` | Material 文本输入框(含 error/helper/圆角/尾部图标) | `MaterialTextField.md` |
+| `MarkdownView` | Markdown 渲染视图(仅 **布局助手** 内可用,详见下方说明) | — |
+
+> `MarkdownView` 属于 IDE 本体(app 模块),**不在用户项目的运行时里**。
+> 它只出现在布局助手的控件清单中,让开发者在设计界面时能预览 Markdown 区块;
+> 项目打包后引用它会 `ClassNotFoundException`。项目里渲染 Markdown 请用 `WebView`
+> 加载 HTML,或自行引入三方库。
+
+`WebView` 在布局里会解析为运行时的 `LuaWebView`(继承 `android.webkit.WebView`,
+额外提供 Lua 侧 js 桥与下载拦截)。
 
 > 内置播放控件(原 `ExoVideoView` / `SimpleVideoView` / `MusicPlayerBar` / `ExoAudioPlayer`)
 > **已彻底移除**,Media3 依赖一并从 core 剔除。需要播放能力请使用系统 `VideoView`/`MediaPlayer`,

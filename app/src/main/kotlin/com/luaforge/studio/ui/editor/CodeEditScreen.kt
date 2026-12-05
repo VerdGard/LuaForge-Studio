@@ -1086,8 +1086,20 @@ fun EditorContent(
                         .fillMaxWidth()
                         .weight(1f)
                 ) {
-                    // 编辑器与预览层叠放:预览开启时整块覆盖编辑区,而不是把编辑器
-                    // 压成一半高度 —— 后者会让两边的可用空间都不够看。
+                    // ===== 预览态准备 =====
+                    // 只在当前文件支持预览时出现(md / html / htm / php)。
+                    val activeState = viewModel.activeFileState
+                    val activePath = activeState?.file?.absolutePath.orEmpty()
+                    val previewKind = PreviewKind.forFile(activePath)
+
+                    // 切换文件时回到"编辑"态:上一个文件停在预览,新文件也开预览
+                    // 会让人以为打开错了东西。
+                    var mode by remember(activePath) { mutableStateOf(EditorViewMode.EDIT) }
+                    val previewing = previewKind != PreviewKind.NONE && mode == EditorViewMode.PREVIEW
+
+                    // 预览内容交给 FileTabView 注入,而不是在这里盖一层:
+                    // 盖层会连标签栏一起遮住(用户就没法换文件了),且覆盖层与编辑器的
+                    // 布局尺寸不同,切换时会额外触发一次测量/布局 —— 那正是"闪一下"的来源。
                     FileTabView(
                         viewModel = viewModel,
                         lastFileToOpen = lastFileToOpen,
@@ -1097,47 +1109,36 @@ fun EditorContent(
                             scope.launch { if (fileTreeDrawerState.isClosed) fileTreeDrawerState.open() }
                         },
                         projectPath = projectPath,
+                        previewContent = if (previewing) {
+                            {
+                                FilePreviewPane(
+                                    kind = previewKind,
+                                    filePath = activePath,
+                                    text = activeState?.content.orEmpty(),
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        } else null,
                         modifier = Modifier.fillMaxSize()
                     )
 
-                    // ===== 预览层 + 右上角胶囊 =====
-                    // 只在当前文件支持预览时出现(md / html / htm / php)。
-                    val activeState = viewModel.activeFileState
-                    val activePath = activeState?.file?.absolutePath.orEmpty()
-                    val previewKind = PreviewKind.forFile(activePath)
-
+                    // 胶囊浮在编辑区右上角。此时上方标签栏仍在,所以要让开它的高度。
                     if (previewKind != PreviewKind.NONE) {
-                        // 切换文件时回到"编辑"态:上一个文件停在预览,新文件也开预览
-                        // 会让人以为打开错了东西。
-                        var mode by remember(activePath) { mutableStateOf(EditorViewMode.EDIT) }
-
-                        if (mode == EditorViewMode.PREVIEW) {
-                            FilePreviewPane(
-                                kind = previewKind,
-                                filePath = activePath,
-                                text = activeState?.content.orEmpty(),
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
-
-                        // 胶囊浮在右上角。底座用 surfaceContainerHighest(不透明),
-                        // 压在深色代码背景上也清晰可见。
                         CapsuleSegmented(
                             items = listOf(
                                 stringResource(R.string.editor_mode_preview),
                                 stringResource(R.string.editor_mode_edit)
                             ),
-                            selectedIndex = if (mode == EditorViewMode.PREVIEW) 0 else 1,
+                            selectedIndex = if (previewing) 0 else 1,
                             onSelect = { idx ->
                                 mode = if (idx == 0) EditorViewMode.PREVIEW else EditorViewMode.EDIT
                             },
-                            // 让开上方的 Tab 栏(ScrollableTabRow 默认 48dp 高):
-                            // 胶囊浮在编辑区里,若贴着容器顶部会盖住文件名 Tab 的点击区
+                            // 让开上方的 Tab 栏(ScrollableTabRow 默认 48dp 高)
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .padding(top = TAB_BAR_HEIGHT + 6.dp, end = 10.dp)
                                 .width(136.dp),
-                            // 浮在代码上方:用紧凑高度与更小的字,尽量少挡内容
+                            // 浮在内容上方:用紧凑高度与更小的字,尽量少挡内容
                             height = 30.dp,
                             textStyle = MaterialTheme.typography.labelSmall
                         )

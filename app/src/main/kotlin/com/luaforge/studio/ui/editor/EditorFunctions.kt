@@ -11,21 +11,17 @@ import com.luaforge.studio.R
 import com.luaforge.studio.build.ApkBuilder
 import com.luaforge.studio.build.BuildType
 import com.luaforge.studio.build.PackageMode
+import com.luaforge.studio.ui.editor.viewmodel.EditorViewModel
 import com.luaforge.studio.ui.settings.AbiTarget
 import com.luaforge.studio.ui.settings.SettingsManager
-import com.luaforge.studio.ui.editor.viewmodel.EditorViewModel
 import com.luaforge.studio.utils.ConsoleUtil
 import com.luaforge.studio.utils.JsonUtil
 import com.luaforge.studio.utils.LogCatcher
 import com.luaforge.studio.utils.NonBlockingToastState
 import com.luaforge.studio.utils.ProjectUtil
+import com.luaforge.studio.utils.SettingsFile
 import com.luajava.LuaState
 import com.luajava.LuaStateFactory
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -34,6 +30,11 @@ import java.util.Date
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 编译当前文件
@@ -171,7 +172,7 @@ suspend fun buildProject(
 
         // 使用JsonUtil解析settings.json
         val settings = try {
-            val jsonString = settingsFile.readText()
+            val jsonString = SettingsFile.readText(settingsFile)
             JsonUtil.parseObject(jsonString)
         } catch (e: Exception) {
             LogCatcher.e("CodeEditScreen", "解析 settings.json 失败", e)
@@ -535,7 +536,7 @@ fun getAppNameFromSettings(projectPath: String): String? {
     return try {
         val settingsFile = File(projectPath, "settings.json")
         if (settingsFile.exists() && settingsFile.isFile) {
-            val jsonString = settingsFile.readText()
+            val jsonString = SettingsFile.readText(settingsFile)
             val settings = JsonUtil.parseObject(jsonString)
 
             val application = JsonUtil.asMap(settings["application"])

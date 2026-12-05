@@ -120,7 +120,6 @@ wds = {
     "PageView",
     "PageLayout",
     "ExListView",
-    "FlexibleListView",
     "StackView",
     "Spinner"
   },
@@ -134,7 +133,6 @@ wds = {
     "SearchView",
     "TextInputLayout",
     "TextInputEditText",
-    "NumberProgressBar",
     "MultiAutoCompleteTextView",
     "TextClock",
     "Chronometer",
@@ -168,7 +166,6 @@ wds = {
     "FloatingActionButton",
     "ExtendedFloatingActionButton",
     "TabLayout",
-    "NavigationView",
     "MaterialCardView",
     "Slider",
     "MaterialDivider",
@@ -181,9 +178,7 @@ wds = {
   },
   {
     "Toolbar",
-    "MaterialToolbar",
     "SearchBar",
-    "BottomNavigationView",
     "NavigationView",
     "TabHost",
     "TabWidget",
@@ -191,15 +186,14 @@ wds = {
     "ZoomControls"
   },
   {
-    "ProgressBar",
     "LinearProgressIndicator",
     "CircularProgressIndicator",
-    "SeekBar",
-    "NumberProgressBar"
+    "LoadingIndicator"
   },
   {
     "VideoView",
     "WebView",
+    "MarkdownView",
     "AnalogClock",
     "PullingLayout"
   },
@@ -251,7 +245,6 @@ wds2 = {
     "循环视图",
     "列表视图",
     "可展开列表视图",
-    "视图分页器",
     "视图分页器2",
     "兼容包下拉列表",
     "网格视图",
@@ -259,7 +252,6 @@ wds2 = {
     "页面视图",
     "页面布局",
     "可扩展列表视图",
-    "灵活列表视图",
     "栈视图",
     "下拉列表"
   },
@@ -273,7 +265,6 @@ wds2 = {
     "搜索视图",
     "文本输入布局",
     "文本输入编辑文本",
-    "数字进度条",
     "多自动完成文本视图",
     "文本时钟",
     "计时器",
@@ -307,7 +298,6 @@ wds2 = {
     "悬浮操作按钮",
     "扩展悬浮操作按钮",
     "标签布局",
-    "导航视图",
     "Material 卡片视图",
     "滑块",
     "Material 分割线",
@@ -320,9 +310,7 @@ wds2 = {
   },
   {
     "工具栏",
-    "Material 工具栏",
     "搜索栏",
-    "底部导航视图",
     "导航视图",
     "标签宿主",
     "标签组件",
@@ -330,22 +318,16 @@ wds2 = {
     "缩放控件"
   },
   {
-    "进度条",
     "线性进度指示器",
     "圆形进度指示器",
-    "拖动条",
-    "数字进度条"
+    "加载指示器"
   },
   {
     "视频视图",
-    "Exo 视频播放器",
-    "无控制器视频",
-    "音乐播放条",
-    "Exo 音频播放器",
     "网页视图",
+    "Markdown 预览",
     "模拟时钟",
-    "下拉布局",
-    "液态玻璃"
+    "下拉布局"
   },
   {
     "日期选择器",

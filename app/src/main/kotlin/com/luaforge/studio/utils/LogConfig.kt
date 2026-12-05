@@ -325,15 +325,9 @@ object LogFileAccess {
      */
     const val LEGACY_LOG_FILE_PATH = AppPaths.EXTERNAL_ROOT + "/" + AppPaths.RUNTIME_LOG_NAME
 
-    /**
-     * 当前生效的日志路径。
-     *
-     * 保留为 `const` 会让"未授权时日志写不进去"这件事无从降级,所以这里
-     * 改成运行期解析,并把传统路径作为只读兼容入口。新代码请用
-     * [activeLogFile] / [readLog],不要直接拼路径。
-     */
-    @Deprecated("改用 activeLogFile(context)", ReplaceWith("activeLogFile(context)"))
-    const val LOG_FILE_PATH = LEGACY_LOG_FILE_PATH
+    // 1.7.1:删除了 @Deprecated 的 LOG_FILE_PATH 常量。
+    // 它已无任何引用,留着只会诱导新代码继续拼死路径 —— 日志位置现在由
+    // AppPaths 按"外部可写性"运行期决定。
 
     /** 应用私有目录下的日志文件(一定可写,无需任何权限)。 */
     fun privateLogFile(context: android.content.Context): File =
