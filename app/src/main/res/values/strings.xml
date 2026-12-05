@@ -785,4 +785,10 @@
     <string name="settings_build_auto_version">构建辅助</string>
     <string name="settings_build_auto_version_desc">构建时自动把版本名改为当天日期(yyyy.MM.dd)、版本代码在原值上加 1,并写回 settings.json。默认关闭。</string>
     <string name="code_editor_package_mode_hint_in_settings">构建方式(普通加密 / 封装进 dex / 封装进 so)已移到「设置 → 构建」中配置</string>
+    <string name="settings_mcp_connection">连接参数</string>
+    <string name="settings_mcp_keepalive">后台保活</string>
+    <string name="settings_mcp_notification_card">通知</string>
+    <string name="settings_mcp_status_card">运行状态</string>
+    <string name="editor_mode_preview">预览</string>
+    <string name="editor_mode_edit">编辑</string>
 </resources>

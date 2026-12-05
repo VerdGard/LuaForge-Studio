@@ -25,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
@@ -59,7 +61,14 @@ fun CapsuleSegmented(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    /**
+     * 控件高度。默认 44dp(设置页的常规行高);浮在编辑区上方这类场景可用 32dp,
+     * 以免遮住代码。
+     */
+    height: Dp = 44.dp,
+    /** 文字样式,小尺寸控件可传 labelMedium。 */
+    textStyle: TextStyle = MaterialTheme.typography.labelLarge
 ) {
     if (items.isEmpty()) return
 
@@ -76,7 +85,7 @@ fun CapsuleSegmented(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(44.dp)
+            .height(height)
             .background(color = trackColor, shape = shape)
             .padding(4.dp)
     ) {
@@ -125,7 +134,7 @@ fun CapsuleSegmented(
                     Text(
                         text = label,
                         color = textColor,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = textStyle,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                         textAlign = TextAlign.Center,
                         maxLines = 1,

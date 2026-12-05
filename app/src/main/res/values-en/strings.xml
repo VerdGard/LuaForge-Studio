@@ -787,4 +787,10 @@
     <string name="settings_build_auto_version">Build helper</string>
     <string name="settings_build_auto_version_desc">On each build, set the version name to the current date (yyyy.MM.dd), bump the version code by 1, and write both back to settings.json. Off by default.</string>
     <string name="code_editor_package_mode_hint_in_settings">Build mode (plain encryption / bundled into dex / bundled into so) is now configured in Settings > Build</string>
+    <string name="settings_mcp_connection">Connection</string>
+    <string name="settings_mcp_keepalive">Background keep-alive</string>
+    <string name="settings_mcp_notification_card">Notifications</string>
+    <string name="settings_mcp_status_card">Status</string>
+    <string name="editor_mode_preview">Preview</string>
+    <string name="editor_mode_edit">Edit</string>
 </resources>

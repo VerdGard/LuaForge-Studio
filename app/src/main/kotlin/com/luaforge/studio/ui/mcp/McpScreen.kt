@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -129,12 +130,23 @@ fun McpScreen(
         }
     }
 
+    // 卡片按功能分区:总开关/端口/令牌(服务)、保活与通知、状态与地址。
+    // 拆成多张卡而不是一张长卡的理由:
+    //  1. 一眼能看出"这一屏有哪些方面可配",不必滚动着一张巨卡找某一行;
+    //  2. 关闭态下整组控件会调暗,单卡过大时"暗色一屏"更压抑;
+    //  3. 每张卡都能独立折叠,找某一项时不用从头翻。
+    //
+    // 关于滚动:调暗 + 禁点只作用在**控件容器**上,不能作用到 LazyColumn ——
+    // 否则关闭状态就滑不动了。用户明确要求关闭时仍可上下滑动查看。
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp)
         ) {
+            // ========== 卡片一:服务开关 ==========
+            // 总开关放在调暗容器之外 —— 它是关闭态下唯一可操作的控件,
+            // 必须保持原色、可点。
             item {
                 SettingsCardGroup(
                     title = stringResource(R.string.settings_mcp_service),
@@ -171,40 +183,22 @@ fun McpScreen(
                                 )
                             }
                         )
+                    }
+                }
+            }
 
-                        // 关闭状态不再"隐藏内容",而是保留布局、整体调暗并禁止编辑。
-                        // 理由:整块内容直接消失会让页面在开关切换时高度剧变(跳到顶部),
-                        // 也看不出有哪些能力可开;变暗 + 不可点既表达了禁用态,又保留了可发现性。
-                        // 总开关本身放在这个容器外面,所以它自己的颜色不受影响。
-                        //
-                        // 用 graphicsLayer(alpha) 而不是逐个换色:一次性覆盖所有子控件
-                        // (含 Switch、TextField、Divider),不必维护第二套配色。
-                        val contentAlpha by animateFloatAsState(
-                            targetValue = if (currentSettingsState.mcpEnabled) 1f else 0.38f,
-                            animationSpec = tween(durationMillis = 180),
-                            label = "mcp_content_alpha"
-                        )
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .graphicsLayer { alpha = contentAlpha }
-                                // 关闭时整块不可点:pointerInput 前置于子控件之前生效
-                                .then(
-                                    if (currentSettingsState.mcpEnabled) Modifier
-                                    else Modifier.pointerInput(Unit) {
-                                        awaitPointerEventScope {
-                                            while (true) {
-                                                awaitPointerEvent().changes.forEach { it.consume() }
-                                            }
-                                        }
-                                    }
-                                )
+            // ========== 卡片二:连接参数(端口 / 令牌) ==========
+            item {
+                McpDisabledBlock(enabled = currentSettingsState.mcpEnabled) {
+                    SettingsCardGroup(
+                        title = stringResource(R.string.settings_mcp_connection),
+                        icon = Icons.Filled.Settings,
+                        collapsible = false
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
                             OutlinedTextField(
                                 value = mcpPortText,
                                 onValueChange = { input ->
@@ -318,13 +312,23 @@ fun McpScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
 
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 4.dp),
-                                thickness = 0.5.dp,
-                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.05f)
-                            )
-
+            // ========== 卡片三:后台保活(前台服务 / 通知 / 电池) ==========
+            item {
+                McpDisabledBlock(enabled = currentSettingsState.mcpEnabled) {
+                    SettingsCardGroup(
+                        title = stringResource(R.string.settings_mcp_keepalive),
+                        icon = Icons.Filled.Security,
+                        collapsible = false
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
                             // 前台保活:以前台服务常驻,降低退后台被回收的概率
                             SettingsListItem(
                                 title = stringResource(R.string.settings_mcp_foreground_keepalive),
@@ -377,9 +381,26 @@ fun McpScreen(
                                 },
                                 onClick = { requestNotificationPermission() }
                             )
+                        }
+                    }
+                }
+            }
 
-                            // 通知栏常驻(仅在保活开启时才有意义)
-                            if (currentSettingsState.mcpForegroundKeepAlive) {
+            // ========== 卡片四:常驻通知 ==========
+            // 只在保活开启时有意义 —— 保活没开时这张卡没有可配项,直接不渲染,
+            // 避免出现一张只有解释文字的空卡。
+            if (currentSettingsState.mcpForegroundKeepAlive) {
+                item {
+                    McpDisabledBlock(enabled = currentSettingsState.mcpEnabled) {
+                        SettingsCardGroup(
+                            title = stringResource(R.string.settings_mcp_notification_card),
+                            icon = Icons.Filled.Info,
+                            collapsible = false
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
                                 SettingsListItem(
                                     title = stringResource(R.string.settings_mcp_persistent_notification),
                                     subtitle = stringResource(R.string.settings_mcp_persistent_notification_desc),
@@ -411,42 +432,60 @@ fun McpScreen(
                                         if (enabled) requestNotificationPermission()
                                     }
                                 )
-                            }
 
-                            // 电池优化豁免:进一步保障后台存活
-                            SettingsListItem(
-                                title = stringResource(R.string.settings_mcp_battery_exempt),
-                                subtitle = stringResource(R.string.settings_mcp_battery_exempt_desc),
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Filled.Security,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                },
-                                trailingContent = {
-                                    val exempt = BatteryOptimization
-                                        .isIgnoringBatteryOptimizations(context)
-                                    Icon(
-                                        if (exempt) Icons.Filled.CheckCircle else Icons.Filled.Security,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                },
-                                onClick = {
-                                    val ran = BatteryOptimization.requestExemption(context)
-                                    if (!ran) {
-                                        toast.showToast(
-                                            context.getString(R.string.settings_mcp_battery_exempt_unavailable)
+                                // 电池优化豁免:进一步保障后台存活
+                                SettingsListItem(
+                                    title = stringResource(R.string.settings_mcp_battery_exempt),
+                                    subtitle = stringResource(R.string.settings_mcp_battery_exempt_desc),
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.Filled.Security,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary
                                         )
-                                    } else {
-                                        saveSettings(
-                                            currentSettingsState.copy(mcpBatteryExempt = true)
+                                    },
+                                    trailingContent = {
+                                        val exempt = BatteryOptimization
+                                            .isIgnoringBatteryOptimizations(context)
+                                        Icon(
+                                            if (exempt) Icons.Filled.CheckCircle else Icons.Filled.Security,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary
                                         )
+                                    },
+                                    onClick = {
+                                        val ran = BatteryOptimization.requestExemption(context)
+                                        if (!ran) {
+                                            toast.showToast(
+                                                context.getString(R.string.settings_mcp_battery_exempt_unavailable)
+                                            )
+                                        } else {
+                                            saveSettings(
+                                                currentSettingsState.copy(mcpBatteryExempt = true)
+                                            )
+                                        }
                                     }
-                                }
-                            )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
 
+            // ========== 卡片五:运行状态与地址 ==========
+            // 状态属于"只读信息",关闭态下调暗但不清空 —— 用户仍能看到上次监听
+            // 的端口与地址,便于排查"为什么客户端连不上"。
+            item {
+                McpDisabledBlock(enabled = currentSettingsState.mcpEnabled) {
+                    SettingsCardGroup(
+                        title = stringResource(R.string.settings_mcp_status_card),
+                        icon = Icons.Filled.Info,
+                        collapsible = false
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
                             val mcpStatus = McpManager.status
                             Text(
                                 text = if (mcpStatus.running) {
@@ -500,12 +539,61 @@ fun McpScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/**
+ * MCP 未启用时把内容**调暗并禁止交互**,启用时原样呈现。
+ *
+ * ## 为什么不是"隐藏"
+ *
+ * 整块内容直接消失会让开关切换时页面高度剧变(列表跳到顶部),也看不出
+ * 服务开启后有哪些能力可配。调暗 + 禁点既表达了"当前不可用",又保留可发现性。
+ *
+ * ## 为什么不是逐个换色
+ *
+ * `graphicsLayer(alpha)` 一次性覆盖所有子控件(含 Switch、TextField、Divider),
+ * 不必维护第二套配色,也不会漏掉某个自定义控件。
+ *
+ * ## 为什么只包内容、不包 LazyColumn
+ *
+ * 禁点用的是 `pointerInput` 消费全部指针事件。若把它套在列表外层,关闭状态
+ * 下整页就**滑不动**了。因此这里只包卡片内容:LazyColumn 仍能正常滚动。
+ */
+@Composable
+private fun McpDisabledBlock(
+    enabled: Boolean,
+    content: @Composable () -> Unit
+) {
+    // 变量名避开 graphicsLayer 的 alpha 属性,否则 lambda 里 `alpha` 会解析到
+    // receiver 的属性上,造成 0 幅度的自引用赋值
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (enabled) 1f else 0.38f,
+        animationSpec = tween(durationMillis = 180),
+        label = "mcp_content_alpha"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer { alpha = contentAlpha }
+            .then(
+                if (enabled) Modifier
+                else Modifier.pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            awaitPointerEvent().changes.forEach { it.consume() }
+                        }
+                    }
+                }
+            )
+    ) {
+        content()
     }
 }
 

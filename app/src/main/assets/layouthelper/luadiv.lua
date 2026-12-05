@@ -18,6 +18,7 @@ local _M = {}
 
 -- 与其它脚本一致:直接用 luajava.bindClass,不依赖宿主注入的全局 bindClass
 local bindClass = luajava.bindClass
+local BuildVersion = bindClass "android.os.Build$VERSION"
 
 --- 取当前屏幕的 DisplayMetrics。
 -- 优先用 activity,取不到时退回 Resources(布局助手始终运行在 Activity 里)。
@@ -73,6 +74,42 @@ function _M.actionBarSize()
   end)
   if ok and px and px > 0 then return px end
   return _M.dp2px(56)
+end
+
+--- 让窗口按"边到边"方式布局(内容延伸到状态栏/导航栏之下)。
+--
+-- 原先由全局工具 `UiUtil.applyEdgeToEdgePreference` 提供,1.7.0 移除该类后
+-- `MyBottomSheetDialog.lua` 调用它会直接崩(`attempt to call a nil value`)。
+-- 这里用系统 API 复现同样的效果:
+--
+-- - API 30+ 用 `Window.setDecorFitsSystemWindows(false)`,这是官方推荐做法;
+-- - 低版本回退到 layout 系三个 `SYSTEM_UI_FLAG`,只改这三位、保留其它标志,
+--   否则会把状态栏可见性一并覆盖掉。
+--
+-- @param window  android.view.Window
+-- @param enabled true = 边到边;false = 恢复系统默认(为系统栏留出空间)
+function _M.applyEdgeToEdgePreference(window, enabled)
+  if window == nil then return end
+  pcall(function()
+    if BuildVersion.SDK_INT >= 30 then
+      window.setDecorFitsSystemWindows(not enabled)
+      return
+    end
+
+    local LAYOUT_STABLE = 0x0100
+    local LAYOUT_HIDE_NAVIGATION = 0x0200
+    local LAYOUT_FULLSCREEN = 0x0400
+    local mask = LAYOUT_STABLE | LAYOUT_HIDE_NAVIGATION | LAYOUT_FULLSCREEN
+
+    local view = window.getDecorView()
+    local current = view.getSystemUiVisibility()
+    -- 先清掉这三位,再按需置位
+    local cleared = current & ~mask
+    if enabled then
+      cleared = cleared | mask
+    end
+    view.setSystemUiVisibility(cleared)
+  end)
 end
 
 return _M

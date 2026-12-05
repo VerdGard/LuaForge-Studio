@@ -51,23 +51,24 @@ import com.luaforge.studio.ProjectItem
 import com.luaforge.studio.R
 import com.luaforge.studio.build.BuildType
 import com.luaforge.studio.files.FileTree
+import com.luaforge.studio.mcp.EditorBridge
 import com.luaforge.studio.ui.analyse.AnalyseScreen
 import com.luaforge.studio.ui.attribute.AttributeScreen
+import com.luaforge.studio.ui.components.CapsuleSegmented
 import com.luaforge.studio.ui.components.ColorPickerDialog
 import com.luaforge.studio.ui.components.EdgeSwipeDismissibleDrawer
-import com.luaforge.studio.mcp.EditorBridge
 import com.luaforge.studio.ui.editor.viewmodel.EditorViewModel
 import com.luaforge.studio.ui.javaapi.JavaApiScreen
 import com.luaforge.studio.ui.settings.SettingsManager
 import com.luaforge.studio.utils.LogCatcher
 import com.luaforge.studio.utils.NonBlockingToastState
 import com.luaforge.studio.utils.TransitionUtil
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 // 定义覆盖层密封类
 sealed class OverlayScreen {
@@ -1076,6 +1077,8 @@ fun EditorContent(
                         .fillMaxWidth()
                         .weight(1f)
                 ) {
+                    // 编辑器与预览层叠放:预览开启时整块覆盖编辑区,而不是把编辑器
+                    // 压成一半高度 —— 后者会让两边的可用空间都不够看。
                     FileTabView(
                         viewModel = viewModel,
                         lastFileToOpen = lastFileToOpen,
@@ -1087,6 +1090,47 @@ fun EditorContent(
                         projectPath = projectPath,
                         modifier = Modifier.fillMaxSize()
                     )
+
+                    // ===== 预览层 + 右上角胶囊 =====
+                    // 只在当前文件支持预览时出现(md / html / htm / php)。
+                    val activeState = viewModel.activeFileState
+                    val activePath = activeState?.file?.absolutePath.orEmpty()
+                    val previewKind = PreviewKind.forFile(activePath)
+
+                    if (previewKind != PreviewKind.NONE) {
+                        // 切换文件时回到"编辑"态:上一个文件停在预览,新文件也开预览
+                        // 会让人以为打开错了东西。
+                        var mode by remember(activePath) { mutableStateOf(EditorViewMode.EDIT) }
+
+                        if (mode == EditorViewMode.PREVIEW) {
+                            FilePreviewPane(
+                                kind = previewKind,
+                                filePath = activePath,
+                                text = activeState?.content.orEmpty(),
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+
+                        // 胶囊浮在右上角。底座用 surfaceContainerHighest(不透明),
+                        // 压在深色代码背景上也清晰可见。
+                        CapsuleSegmented(
+                            items = listOf(
+                                stringResource(R.string.editor_mode_preview),
+                                stringResource(R.string.editor_mode_edit)
+                            ),
+                            selectedIndex = if (mode == EditorViewMode.PREVIEW) 0 else 1,
+                            onSelect = { idx ->
+                                mode = if (idx == 0) EditorViewMode.PREVIEW else EditorViewMode.EDIT
+                            },
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 6.dp, end = 10.dp)
+                                .width(136.dp),
+                            // 浮在代码上方:用紧凑高度与更小的字,尽量少挡内容
+                            height = 30.dp,
+                            textStyle = MaterialTheme.typography.labelSmall
+                        )
+                    }
                 }
                 DraggableSymbolPanel(
                     viewModel = viewModel,
