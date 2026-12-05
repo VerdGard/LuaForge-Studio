@@ -23,6 +23,13 @@ jobs:
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
 
+    # 编译前的秒级检查:Kotlin 的块注释可嵌套,注释正文里写 `/*` 会让
+    # 文件末尾的 */ 只关掉内层,报 "Unclosed comment" 且位置指向文件末尾,
+    # 与实际肇事行相距几百行。这个脚本直接指到出问题的那一行。
+    # 放在编译前跑,失败时不必等 8 分钟构建。
+    - name: Static check (Kotlin comments)
+      run: python3 tools/check_kotlin.py
+
     # 工程在 app/build.gradle.kts 与 core-apk/build.gradle.kts 里把 CMake 版本
     # 固定为 3.31.6,而 runner 镜像自带的 CMake 版本随镜像更新而变
     # (ubuntu-24.04 预装过 3.31.6,ubuntu-26.04 起不再预装),于是同一份代码

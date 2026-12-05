@@ -2807,7 +2807,7 @@ class ApkBuilder {
         }
 
         /**
-         * 把项目 `lib/<abi>/*.so` 提升到 APK 根级 `lib/<abi>/`。
+         * 把项目 `lib/<abi>` 下的 `.so` 提升到 APK 根级同名目录。
          *
          * ## 为什么必须提升
          *
