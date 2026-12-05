@@ -57,6 +57,10 @@ enum class BuildType(
     companion object {
         /** 供构建对话框展示的可选类型。 */
         val selectable: List<BuildType> = listOf(PROJECT_DEFAULT, DEBUG, RELEASE)
+
+        /** 从持久化名解析,非法值回退 [PROJECT_DEFAULT](与 [PackageMode.fromName] 同约定)。 */
+        fun fromName(name: String?): BuildType =
+            entries.firstOrNull { it.name == name } ?: PROJECT_DEFAULT
     }
 }
 
@@ -823,13 +827,13 @@ class ApkBuilder {
                 }
 
                 // 2. 解压APK到临时目录
-                unzipFile(coreApkPath, tempDir.absolutePath)
+                ApkIO.unzip(coreApkPath, tempDir.absolutePath)
 
                 // 3. 直接获取AndroidManifest.xml文件（标准APK结构）
                 val manifestFile = File(tempDir, "AndroidManifest.xml")
                 if (!manifestFile.exists()) {
                     LogCatcher.e("ApkBuilder", "未找到AndroidManifest.xml，APK结构可能异常")
-                    deleteDirectory(tempDir)
+                    ApkIO.deleteDirectory(tempDir)
                     return null
                 }
 
@@ -859,12 +863,12 @@ class ApkBuilder {
                 }
 
                 // 压缩目录为ZIP文件
-                compressDirectoryToZip(tempDir.absolutePath, tempApkPath)
+                ApkIO.zipDirectory(tempDir.absolutePath, tempApkPath)
 
                 // 验证临时APK是否创建成功
                 if (!tempApkFile.exists()) {
                     LogCatcher.e("ApkBuilder", "临时APK文件未创建成功: $tempApkPath")
-                    deleteDirectory(tempDir)
+                    ApkIO.deleteDirectory(tempDir)
                     return null
                 }
 
@@ -874,7 +878,7 @@ class ApkBuilder {
                 )
 
                 // 7. 清理临时目录
-                deleteDirectory(tempDir)
+                ApkIO.deleteDirectory(tempDir)
 
                 return tempApkPath
 
@@ -954,7 +958,7 @@ class ApkBuilder {
         ) {
             LogCatcher.i("ApkBuilder", "开始修改AndroidManifest.xml")
 
-            val manifestData = readFileToBytes(manifestFile)
+            val manifestData = ApkIO.readBytes(manifestFile)
 
             val originalPackageName = getOriginalPackageName(manifestData)
             LogCatcher.i("ApkBuilder", "原始包名: $originalPackageName, 目标包名: $packageName")
@@ -1076,7 +1080,7 @@ class ApkBuilder {
                 }
 
                 // 2. 解压临时APK
-                unzipFile(tempApkPath, workDir.absolutePath)
+                ApkIO.unzip(tempApkPath, workDir.absolutePath)
                 BuildLogger.stepEnd(blog, "61 解压模板到工作目录", stepNanos, "dir=$workDir")
 
                 // 2.5 收集模板自带类,供构建精简做重复类剔除
@@ -1136,7 +1140,7 @@ class ApkBuilder {
                 copyProjectToAssets(projectPath, assetsDir.absolutePath)
                 BuildLogger.stepEnd(
                     blog, "67 复制项目文件到 assets", stepNanos,
-                    "files=${countFiles(assetsDir)}"
+                    "files=${ApkIO.countFiles(assetsDir)}"
                 )
 
                 // 7.5 精简项目 libs/ 目录(开关关闭时零开销跳过)
@@ -1199,7 +1203,7 @@ class ApkBuilder {
                         if (payload == null) {
                             LogCatcher.e("ApkBuilder", "dex 模式:没有可打包的脚本", null)
                             BuildLogger.stepFail(blog, "691 按打包方式处理脚本", null, "dex 模式无脚本")
-                            deleteDirectory(workDir)
+                            ApkIO.deleteDirectory(workDir)
                             return null
                         }
                         payload
@@ -1210,13 +1214,13 @@ class ApkBuilder {
                         if (payload == null) {
                             LogCatcher.e("ApkBuilder", "so 模式:没有可打包的脚本", null)
                             BuildLogger.stepFail(blog, "691 按打包方式处理脚本", null, "so 模式无脚本")
-                            deleteDirectory(workDir)
+                            ApkIO.deleteDirectory(workDir)
                             return null
                         }
                         if (!embedPayloadIntoSo(workDir, payload)) {
                             LogCatcher.e("ApkBuilder", "so 模式:载荷嵌入原生库失败", null)
                             BuildLogger.stepFail(blog, "691 按打包方式处理脚本", null, "嵌入 .so 失败")
-                            deleteDirectory(workDir)
+                            ApkIO.deleteDirectory(workDir)
                             return null
                         }
                         null
@@ -1278,7 +1282,7 @@ class ApkBuilder {
                             blog, "71 编译 Java 与生成 DEX", null,
                             "dex 模式缺少 android.jar"
                         )
-                        deleteDirectory(workDir)
+                        ApkIO.deleteDirectory(workDir)
                         return null
                     }
                     LogCatcher.w("ApkBuilder", "缺少 android.jar，跳过 Java 编译")
@@ -1310,7 +1314,7 @@ class ApkBuilder {
 
                 // 11. 重新打包成最终APK
                 stepNanos = BuildLogger.stepBegin(blog, "77 压缩为最终 APK")
-                compressDirectoryToZip(workDir.absolutePath, outputPath)
+                ApkIO.zipDirectory(workDir.absolutePath, outputPath)
                 BuildLogger.stepEnd(
                     blog, "77 压缩为最终 APK", stepNanos,
                     "size=${File(outputPath).length()}B"
@@ -1320,7 +1324,7 @@ class ApkBuilder {
                 if (!outputFile.exists()) {
                     LogCatcher.e("ApkBuilder", "APK文件未创建成功: $outputPath")
                     BuildLogger.stepFail(blog, "77 压缩为最终 APK", null, "输出文件未生成: $outputPath")
-                    deleteDirectory(workDir)
+                    ApkIO.deleteDirectory(workDir)
                     return null
                 }
 
@@ -1328,7 +1332,7 @@ class ApkBuilder {
                 LogCatcher.i("ApkBuilder", "APK文件创建成功: $outputPath, 大小: $fileSize 字节")
 
                 // 13. 清理工作目录
-                deleteDirectory(workDir)
+                ApkIO.deleteDirectory(workDir)
 
                 return outputPath
 
@@ -1656,7 +1660,7 @@ class ApkBuilder {
                 LogCatcher.e("ApkBuilder", "加密Lua文件异常: ${luaFile.absolutePath}", e)
                 BuildLogger.error(
                     BuildLogger.active(),
-                    "加密失败: ${luaFile.absolutePath} (${luaFile.length()}B) — ${describeChain(e)}",
+                    "加密失败: ${luaFile.absolutePath} (${luaFile.length()}B) — ${ApkIO.describeChain(e)}",
                     e
                 )
                 false
@@ -1713,15 +1717,6 @@ class ApkBuilder {
         }
 
         // 获取相对路径
-        private fun getRelativePath(baseDir: File, file: File): String {
-            val basePath = baseDir.absolutePath
-            val filePath = file.absolutePath
-
-            return if (filePath.startsWith(basePath)) {
-                filePath.substring(basePath.length + 1)
-            } else filePath
-        }
-
         // 递归分析项目文件和库文件，获取所有引用的模块
         private fun recursivelyAnalyzeModules(projectPath: String, workDir: File): Set<String> {
             val allModules = HashSet<String>()
@@ -1834,7 +1829,7 @@ class ApkBuilder {
             for (abi in removeDirs) {
                 val dir = File(workDir, "lib/$abi")
                 if (dir.exists()) {
-                    deleteDirectory(dir)
+                    ApkIO.deleteDirectory(dir)
                     LogCatcher.i("ApkBuilder", "按目标架构($abiTarget)移除 lib/$abi")
                 }
             }
@@ -2020,7 +2015,7 @@ class ApkBuilder {
                     throw IOException("项目目录不存在: $projectPath")
                 }
 
-                copyDirectory(projectDir, assetsDir)
+                ApkIO.copyDirectory(projectDir, assetsDir)
                 LogCatcher.i("ApkBuilder", "项目文件已复制到assets: $assetsPath")
 
             } catch (e: IOException) {
@@ -2029,234 +2024,7 @@ class ApkBuilder {
             }
         }
 
-        // 工具方法：读取文件到字节数组
-        private fun readFileToBytes(file: File): ByteArray {
-            FileInputStream(file).use { fis ->
-                ByteArrayOutputStream().use { bos ->
-                    val buffer = ByteArray(8192)
-                    var length: Int
-                    while (fis.read(buffer).also { length = it } > 0) {
-                        bos.write(buffer, 0, length)
-                    }
-                    return bos.toByteArray()
-                }
-            }
-        }
-
-        // 工具方法：解压ZIP文件
-        private fun unzipFile(zipFilePath: String, destDirectory: String) {
-            val destDir = File(destDirectory)
-            if (!destDir.exists()) {
-                destDir.mkdirs()
-            }
-
-            ZipFile(zipFilePath).use { zipFile ->
-                val entries = zipFile.entries()
-
-                while (entries.hasMoreElements()) {
-                    val entry = entries.nextElement()
-                    val filePath = destDirectory + File.separator + entry.name
-
-                    if (!entry.isDirectory) {
-                        File(filePath).parentFile?.mkdirs()
-
-                        zipFile.getInputStream(entry).use { input ->
-                            FileOutputStream(filePath).use { output ->
-                                val buffer = ByteArray(8192)
-                                var length: Int
-                                while (input.read(buffer).also { length = it } > 0) {
-                                    output.write(buffer, 0, length)
-                                }
-                            }
-                        }
-                    } else {
-                        val dir = File(filePath)
-                        dir.mkdirs()
-                    }
-                }
-            }
-
-            LogCatcher.i("ApkBuilder", "ZIP文件解压完成: $zipFilePath -> $destDirectory")
-        }
-
-        // 压缩目录为ZIP文件
-        private fun compressDirectoryToZip(sourceDir: String, zipFilePath: String) {
-            val sourceDirFile = File(sourceDir)
-            if (!sourceDirFile.exists()) {
-                throw IOException("源目录不存在: $sourceDir")
-            }
-
-            val zipFile = File(zipFilePath)
-            val parentDir = zipFile.parentFile
-            parentDir?.takeIf { !it.exists() }?.mkdirs()
-
-            if (zipFile.exists()) {
-                zipFile.delete()
-            }
-
-            FileOutputStream(zipFile).use { fos ->
-                ZipOutputStream(fos).use { zos ->
-                    compressDirectoryRecursive(sourceDirFile, "", zos)
-                }
-            }
-
-            LogCatcher.i(
-                "ApkBuilder",
-                "目录压缩完成: $sourceDir -> $zipFilePath, 大小: ${zipFile.length()} 字节"
-            )
-        }
-
-        // 递归压缩目录
-        private fun compressDirectoryRecursive(
-            file: File,
-            relativePath: String,
-            zos: ZipOutputStream
-        ) {
-            if (file.isHidden) {
-                return
-            }
-
-            if (file.isDirectory) {
-                var dirPath = relativePath
-                if (dirPath.isNotEmpty() && !dirPath.endsWith("/")) {
-                    dirPath += "/"
-                }
-
-                if (dirPath.isNotEmpty()) {
-                    zos.putNextEntry(ZipEntry(dirPath))
-                    zos.closeEntry()
-                }
-
-                val children = file.listFiles()
-                children?.forEach { childFile ->
-                    val childPath = dirPath + childFile.name
-                    compressDirectoryRecursive(childFile, childPath, zos)
-                }
-                return
-            }
-
-            val filePath = relativePath
-            val zipEntry = ZipEntry(filePath)
-
-            // Android R+要求resources.arsc必须STORED
-            if ("resources.arsc" == file.name) {
-                // 读取文件数据
-                val fileData = file.readBytes()
-
-                zipEntry.method = ZipEntry.STORED
-                zipEntry.size = fileData.size.toLong()
-                zipEntry.compressedSize = fileData.size.toLong()
-                zipEntry.crc = calculateCrc32(fileData)  // 现在调用 ByteArray 版本
-
-                // 直接写入数据，不需要 FileInputStream
-                zos.putNextEntry(zipEntry)
-                zos.write(fileData)
-                zos.closeEntry()
-            } else {
-                zipEntry.method = ZipEntry.DEFLATED
-                FileInputStream(file).use { fis ->
-                    zos.putNextEntry(zipEntry)
-                    val buffer = ByteArray(8192)
-                    var length: Int
-                    while (fis.read(buffer).also { length = it } > 0) {
-                        zos.write(buffer, 0, length)
-                    }
-                    zos.closeEntry()
-                }
-            }
-        }
-
-        // 计算文件的CRC32值（File版本）
-        private fun calculateCrc32(file: File): Long {
-            val crc = CRC32()
-            FileInputStream(file).use { fis ->
-                val buffer = ByteArray(8192)
-                var length: Int
-                while (fis.read(buffer).also { length = it } != -1) {
-                    crc.update(buffer, 0, length)
-                }
-            }
-            return crc.value
-        }
-
-        // 计算字节数组的CRC32值（ByteArray版本）
-        private fun calculateCrc32(data: ByteArray): Long {
-            val crc = CRC32()
-            crc.update(data)
-            return crc.value
-        }
-
-        // 工具方法：复制目录
-        /**
-         * 把异常链压成一行可读文本。
-         *
-         * 构建失败信息常被层层包装(`RuntimeException("...失败: null")`),
-         * 单看最外层什么也看不出;这里把每一层的 message 都串起来。
-         */
-        private fun describeChain(t: Throwable): String {
-            val parts = ArrayList<String>(4)
-            var cur: Throwable? = t
-            var depth = 0
-            while (cur != null && depth < 5) {
-                val msg = cur.message
-                if (!msg.isNullOrBlank() && parts.none { it == msg }) {
-                    parts.add(msg)
-                }
-                cur = cur.cause
-                depth++
-            }
-            return if (parts.isEmpty()) t.javaClass.simpleName else parts.joinToString(" <- ")
-        }
-
-        /** 递归统计目录下的文件数(仅供构建日志展示规模)。 */
-        private fun countFiles(dir: File): Int {
-            val files = dir.listFiles() ?: return 0
-            var total = 0
-            for (f in files) {
-                total += if (f.isDirectory) countFiles(f) else 1
-            }
-            return total
-        }
-
-        private fun copyDirectory(source: File, destination: File) {
-            if (source.isDirectory) {
-                if (!destination.exists()) {
-                    destination.mkdirs()
-                }
-
-                val files = source.list()
-                files?.forEach { file ->
-                    val srcFile = File(source, file)
-                    val destFile = File(destination, file)
-                    copyDirectory(srcFile, destFile)
-                }
-            } else {
-                FileInputStream(source).use { input ->
-                    FileOutputStream(destination).use { output ->
-                        val buffer = ByteArray(8192)
-                        var length: Int
-                        while (input.read(buffer).also { length = it } > 0) {
-                            output.write(buffer, 0, length)
-                        }
-                    }
-                }
-            }
-        }
-
-        // 工具方法：删除目录
-        private fun deleteDirectory(dir: File) {
-            if (dir.exists()) {
-                val files = dir.listFiles()
-                files?.forEach { file ->
-                    if (file.isDirectory) {
-                        deleteDirectory(file)
-                    } else {
-                        file.delete()
-                    }
-                }
-                dir.delete()
-            }
-        }
+        // 文件/IO 工具已抽到 ApkIO(纯函数、可单测),这里只保留构建编排。
 
         // 签名APK
         private fun signerApk(
@@ -2418,7 +2186,7 @@ class ApkBuilder {
                         newEntry.method = ZipEntry.STORED
                         newEntry.size = data.size.toLong()
                         newEntry.compressedSize = data.size.toLong()
-                        newEntry.crc = calculateCrc32(data)
+                        newEntry.crc = ApkIO.crc32(data)
                     } else {
                         newEntry.method = ZipEntry.DEFLATED
                     }

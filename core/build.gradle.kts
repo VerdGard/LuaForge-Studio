@@ -159,4 +159,7 @@ dependencies {
 
     // HTTP Client (OkHttp)
     api(libs.okhttp)
+
+    // 单元测试:覆盖 SettingsCipher 这类"写坏就打不开项目"的纯逻辑
+    testImplementation(libs.junit)
 }

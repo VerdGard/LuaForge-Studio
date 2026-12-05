@@ -27,8 +27,10 @@ jobs:
     # 文件末尾的 */ 只关掉内层,报 "Unclosed comment" 且位置指向文件末尾,
     # 与实际肇事行相距几百行。这个脚本直接指到出问题的那一行。
     # 放在编译前跑,失败时不必等 8 分钟构建。
-    - name: Static check (Kotlin comments)
-      run: python3 tools/check_kotlin.py
+    - name: Static check (Kotlin comments + doc consistency)
+      run: |
+        python3 tools/check_kotlin.py
+        python3 tools/check_docs.py
 
     # 工程在 app/build.gradle.kts 与 core-apk/build.gradle.kts 里把 CMake 版本
     # 固定为 3.31.6,而 runner 镜像自带的 CMake 版本随镜像更新而变
@@ -57,9 +59,28 @@ jobs:
           -Pandroid.injected.signing.key.alias=${{ secrets.SIGNING_KEY_ALIAS }} \
           -Pandroid.injected.signing.key.password=${{ secrets.SIGNING_KEY_PASSWORD }}
 
+    # 体积报告:每次构建打印各产物大小,便于发现"这次为什么大了 3MB"。
+    # 只在 CI 日志里输出,不额外产出文件。
+    - name: APK size report
+      run: |
+        echo "=== APK 体积 ==="
+        ls -l app/build/outputs/apk/release/*.apk | awk '{printf "%-60s %8.2f MB\n", $9, $5/1048576}'
+        echo "=== 各模块 mapping(崩溃还原用)==="
+        find app/build/outputs/mapping -name "mapping.txt" -exec ls -l {} \; 2>/dev/null || true
+
     - name: Upload Signed APK
       uses: actions/upload-artifact@v5
       with:
         name: signed-apk
         path: app/build/outputs/apk/release/*.apk
         retention-days: 1
+
+    # R8 混淆后的崩溃栈只有配合 mapping.txt 才能还原成可读的类名与行号。
+    # 不带它,用户发来的 release 崩溃报告基本没法用。
+    - name: Upload R8 mapping
+      uses: actions/upload-artifact@v5
+      if: always()
+      with:
+        name: r8-mapping
+        path: app/build/outputs/mapping/release/mapping.txt
+        retention-days: 30

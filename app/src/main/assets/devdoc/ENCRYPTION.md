@@ -278,60 +278,60 @@ end
       构建期可插拔      运行期可插拔
 ```
 
-**构建期**:定义一个统一接口,让方案自己声明"要在哪一步、对什么文件做什么"。
+**构建期与运行期各一个接口,已在仓库落地**(`core/src/main/kotlin/com/luaforge/studio/crypto/ProjectEncryptor.kt`):
 
 ```kotlin
-/**
- * 一次自定义加密步骤。
- *
- * 实现方只关心"给我一个目录,我把里面的脚本换成我的格式";
- * 排序、失败处理、日志汇总由 ApkBuilder 统一负责。
- */
 interface ProjectEncryptor {
-    /** 方案名,用于构建日志与产物命名。 */
-    val name: String
-
-    /**
-     * 处理一个项目目录。
-     *
-     * @param assetsDir 待处理的 assets 根
-     * @param context   构建上下文(LuaState、跳过列表、构建日志)
-     * @return 处理结果;失败时返回带原因的错误
-     */
+    /** 方案唯一标识,写进 settings.json 的 encryptor.id。只允许小写字母、数字、短横线。 */
+    val id: String
+    /** 格式版本;升级算法必须递增。 */
+    val version: Int
+    /** 给我一个 assets 目录,把它里面的脚本换成我的格式。 */
     fun encrypt(assetsDir: File, context: EncryptContext): EncryptResult
+}
+
+interface ScriptLoader {
+    /** 读取并解密,返回可直接交给 lua_load 的字节。 */
+    fun load(path: String): ByteArray
+    /** 多方案共存时用于认领文件;单方案可不管。 */
+    fun accepts(path: String): Boolean = true
 }
 ```
 
-**运行期**:加载器同样要接口化,让"读文件"这一步能被替换。
+配套的 `EncryptResult` 要求**失败必须显式返回**(`ok = false` + 失败清单),
+不允许静默降级到明文 —— 那会让"加密失效"变成不可发现的问题。
 
-```java
-/**
- * 脚本读取策略。
- *
- * 默认实现直接读文件;加密方案提供自己的实现,
- * 由 LuaActivity 在初始化时按 settings.json 声明的方案选择。
- */
-public interface ScriptLoader {
-    /** 读取并解密,返回可直接交给 lua_load 的字节。 */
-    byte[] load(String path) throws IOException;
-}
+**注册表**:`EncryptorRegistry` 分别持有构建期与运行期的实现,按 id 查找:
+
+```kotlin
+EncryptorRegistry.register(myEncryptor)              // 构建期
+EncryptorRegistry.register("chacha-nest", myLoader)  // 运行期(必须同 id)
 ```
 
 ### 4.2 声明方式
 
-在 `settings.json` 里留一个字段(注意:该文件本身已加密,所以这个声明也是受保护的):
+在 `settings.json` 里声明所用方案(该文件本身已加密,所以这份声明也受保护):
 
 ```json
 {
   "encryptor": {
-    "id": "my-chacha-nest-3",
+    "id": "chacha-nest",
     "version": 2,
     "options": { "layers": 3, "obfuscateStrings": true }
   }
 }
 ```
 
-运行时按 `id` 从注册表里找对应 `ScriptLoader`。**找不到就明确报错**,不要静默降级到明文 —— 静默降级会让"加密失效"变成不可发现的问题。
+解析由 `EncryptorSpec.fromSettings()` 完成,它的契约是:
+
+| 情况 | 行为 |
+| --- | --- |
+| 字段**缺失** | 返回 `null` = 无自定义加密。**这是合法的** —— 1.7.1 及更早的产物都没有这个字段,判成错误会让所有老项目升级后打不开 |
+| `id` 为空 / 含大写、空格、下划线 | 抛 `IllegalStateException` |
+| `version` 是字符串数字 | 按数字解析(容忍用户手改) |
+| `options` 缺失 | 空表 |
+
+加载器按 `id` 从 `EncryptorRegistry` 取实现,**取不到就明确报错**,不要回退明文。
 
 ### 4.3 版本与兼容
 
@@ -507,6 +507,8 @@ public final class MySecureLoader {
 | 保护算法共享实现 | `app/src/main/jni/lua/lfprotect.h` |
 | 容器解密加载器 | `app/src/main/jni/decrypt/decrypt.c` |
 | settings.json 加密 | `core/src/main/kotlin/com/luaforge/studio/utils/SettingsCipher.kt` |
+| 加密方案接口与注册表 | `core/src/main/kotlin/com/luaforge/studio/crypto/ProjectEncryptor.kt` |
+| 方案声明解析 | `core/src/main/kotlin/com/luaforge/studio/crypto/EncryptorSpec.kt` |
 | settings.json 读写门面 | `app/src/main/kotlin/com/luaforge/studio/utils/SettingsFile.kt` |
 | 构建期脚本加密 | `app/src/main/kotlin/com/luaforge/studio/build/ApkBuilder.kt` |
 | 载荷抽取/嵌入 | `app/src/main/kotlin/com/luaforge/studio/build/LuaPayloadBuilder.kt` |

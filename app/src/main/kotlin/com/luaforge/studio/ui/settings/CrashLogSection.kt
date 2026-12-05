@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -44,12 +45,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luaforge.studio.R
+import com.luaforge.studio.ui.components.tvFocusHighlight
 import com.luaforge.studio.ui.crash.CrashEntry
 import com.luaforge.studio.ui.crash.CrashRecorder
 import com.luaforge.studio.ui.crash.CrashStore
-import com.luaforge.studio.ui.components.tvFocusHighlight
 import com.luaforge.studio.utils.ClipboardUtil
+import com.luaforge.studio.utils.LogCatcher
 import com.luaforge.studio.utils.NonBlockingToastState
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -242,19 +245,44 @@ fun CrashLogCard(toast: NonBlockingToastState) {
                 }
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        ClipboardUtil.copy(context, detailText)
-                        toast.showToast(context.getString(R.string.settings_crash_copied))
+                Row {
+                    // 上报:把正文写成缓存文件再走系统分享。
+                    //
+                    // 为什么不直接"复制 + 让用户自己粘贴":崩溃报告的价值在于
+                    // 能连着设备信息、日志一起发出去;让用户手工搬一段几百行的
+                    // 堆栈到聊天窗口,实际很少有人做完。
+                    TextButton(
+                        onClick = {
+                            val shared = shareCrashReport(context, selected, detailText)
+                            if (!shared) {
+                                toast.showToast(
+                                    context.getString(R.string.settings_crash_share_failed)
+                                )
+                            }
+                        }
+                    ) {
+                        Icon(
+                            Icons.Filled.Share,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.settings_crash_share))
                     }
-                ) {
-                    Icon(
-                        Icons.Filled.ContentCopy,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.settings_crash_copy))
+                    TextButton(
+                        onClick = {
+                            ClipboardUtil.copy(context, detailText)
+                            toast.showToast(context.getString(R.string.settings_crash_copied))
+                        }
+                    ) {
+                        Icon(
+                            Icons.Filled.ContentCopy,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.settings_crash_copy))
+                    }
                 }
             },
             dismissButton = {
@@ -352,5 +380,49 @@ private fun CrashRow(
                 modifier = Modifier.size(18.dp)
             )
         }
+    }
+}
+
+/**
+ * 把一次崩溃写成缓存文件并通过系统分享面板发出。
+ *
+ * 分享而不是直接上报到服务器:本项目没有后端,硬编码一个"上报地址"既不可靠
+ * 也不透明(用户的崩溃数据会被发到哪?)。交给系统分享面板,由用户自己选择
+ * 发给谁(邮件、IM、Issue 页面),数据流向是可见的。
+ *
+ * @return 是否成功调起分享(用户取消分享不算失败)
+ */
+private fun shareCrashReport(
+    context: android.content.Context,
+    entry: CrashEntry?,
+    content: String
+): Boolean {
+    if (entry == null || content.isBlank()) return false
+    return try {
+        // 文件名带上原始时间戳,收到报告的人能一眼对上现场
+        val dir = File(context.cacheDir, "crash_share").apply { mkdirs() }
+        val file = File(dir, entry.file.name)
+        file.writeText(content, Charsets.UTF_8)
+
+        val uri = androidx.core.content.FileProvider.getUriForFile(
+            context,
+            context.packageName + ".fileprovider",
+            file
+        )
+        val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(android.content.Intent.EXTRA_SUBJECT, entry.file.name)
+            putExtra(android.content.Intent.EXTRA_TEXT, content)
+            putExtra(android.content.Intent.EXTRA_STREAM, uri)
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(
+            android.content.Intent.createChooser(intent, null)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        true
+    } catch (e: Exception) {
+        LogCatcher.e("CrashLogSection", "分享崩溃报告失败: ${e.message}", e)
+        false
     }
 }

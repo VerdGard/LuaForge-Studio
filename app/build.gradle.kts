@@ -220,4 +220,13 @@ dependencies {
     api("org.eclipse.jdt:ecj:3.33.0")
     api("com.android.tools:r8:8.2.42")
 
+    // 单元测试:只覆盖纯逻辑(SettingsCipher、AppPaths、PackageMode 解析等),
+    // 不引入 Robolectric —— 那些类要么不依赖 Android,要么依赖面很小,
+    // 用 JVM 测试就能跑,CI 里不需要模拟器。
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    // JVM 单元测试里 android.jar 的 org.json 是桩实现(调用即抛 Stub!),
+    // 用一个真实的 org.json 覆盖它,使 McpSchemaTest 能真正跑起来。
+    testImplementation(libs.org.json)
+
 }

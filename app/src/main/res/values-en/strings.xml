@@ -795,4 +795,6 @@
     <string name="editor_mode_edit">Edit</string>
     <string name="code_editor_build_type_follow">Project</string>
     <string name="attribute_merge_dex_desc">Merge libs/*.dex into classes*.dex and promote lib/<abi>/*.so to the APK root lib/. When off, they stay in assets and are copied to private storage at runtime.</string>
+    <string name="settings_crash_share">Report</string>
+    <string name="settings_crash_share_failed">Unable to open share sheet</string>
 </resources>

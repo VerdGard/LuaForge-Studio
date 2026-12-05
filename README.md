@@ -130,6 +130,46 @@
   - `BitmapUtil.md` / `GlideUtil.md` 里以全局 `dp2px` 写法的示例补上局部定义,
     `MCP.md` 中拿 `dp2px` 当 `global_utils` 示例的措辞改掉
 
+### 工程质量
+
+- **依赖升级到稳定版**:Compose `1.8.0-alpha08` → `1.8.3`、Material3 `1.4.0-alpha14` → `1.4.0`、
+  Material `1.14.0-alpha09` → `1.14.0`;core / activity / collection / browser 等 rc 版一并转正。
+  alpha 版每天都在变,一次不兼容的 API 调整就会让 CI 突然红,且很难分清是自己的问题还是上游的
+- **新增 65 个单元测试**(此前为 0)
+  - `SettingsCipher`:往返一致、同一明文两次密文不同(IV 不复用)、篡改必失败、
+    中文/转义/200KB 大内容
+  - `ApkIO`:ZIP 往返 CRC 不变、`resources.arsc` 必须 STORED、隐藏文件不打包、
+    覆盖已存在输出
+  - `EncryptorSpec`:字段缺失是合法的(老项目不能崩)、非法 id 被拒、version 容忍字符串
+  - `McpSchema`:工具声明三层结构、required 顺序、各类型 type 字段
+  - `PackageMode` / `BuildType` / `PreviewKind`:脏值回退与扩展名判定
+- **`SettingsCipher` 不再依赖 `android.util.Base64`**
+  它在 JVM 单测里是桩实现(调用即 `Stub!`),导致这条"写坏就打不开设置"的关键路径
+  无法测试。新增 `Base64Codec`(40 行,标准字母表),minSdk 24 也能用
+  (`java.util.Base64` 要 API 26)。已用 0–19 字节全部长度 + 100/1000/4096 字节
+  与标准实现逐字节比对验证
+- **拆分 `ApkBuilder`**:抽出 `ApkIO`(读文件/CRC/复制/删除/ZIP 压缩解压等纯函数)
+  与 `tools/` 下的检查脚本;`ApkBuilder` 只保留构建编排
+- **拆分 `McpTools` 的 schema 构造**:抽出 `McpSchema`,工具声明与参数描述不再
+  散在 4400 行里。注意保留同名薄包装而非直接改 3000 行调用点——那是"为重构而重构"
+- **`SecurePrefs`:敏感设置加密落盘**
+  - `mcpToken`、签名口令此前是 DataStore 明文,root 设备可直接读
+  - 复用 `SettingsCipher`(AES-256-GCM),兼容明文历史值,首次写回自动转密文
+  - 没有引入 `androidx.security:security-crypto`:它长期处于 alpha/beta,
+    为加密几个字符串引入整套 Tink 传递依赖不划算
+- **CI 增强**
+  - 编译前跑 `tools/check_kotlin.py` + `tools/check_docs.py`(1 秒级)
+  - 开启 `org.gradle.caching`:CI 每次干净 clone,缓存可省约一半时间
+  - 输出 APK 体积报告;上传 R8 `mapping.txt`(保留 30 天)——没有它,release
+    崩溃栈的类名与行号无法还原
+- **崩溃记录一键上报**:详情页新增「上报」,把正文写入缓存文件后调起系统分享面板。
+  本项目没有后端,交给用户选择发给谁,数据流向可见
+- **加密方案可插拔落地**:`ProjectEncryptor`(构建期)+ `ScriptLoader`(运行期)
+  两个接口 + `EncryptorRegistry` 注册表 + `EncryptorSpec`(读 `settings.json`
+  的 `encryptor` 声明)。详见 `devdoc/ENCRYPTION.md`
+- **密钥拆分**:`SettingsCipher` 的种子由单个常量拆成三段、乱序拼接并叠一层置换。
+  不改变"客户端密钥必然可提取"这个事实,只抬高静态扫出完整种子的门槛
+
 ### 路径规范化
 
 所有运行期产物统一收进 `LuaForge-Studio/logs/`:

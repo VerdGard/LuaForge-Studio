@@ -27,6 +27,7 @@ import com.google.gson.reflect.TypeToken
 import com.luaforge.studio.ui.theme.ThemeType
 import com.luaforge.studio.utils.IconManager
 import com.luaforge.studio.utils.LogCatcher
+import com.luaforge.studio.utils.SecurePrefs
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -321,7 +322,8 @@ object SettingsManager {
         val mcpEnabled = preferences[PreferencesKeys.MCP_ENABLED] ?: false
         val mcpPort = preferences[PreferencesKeys.MCP_PORT] ?: 9123
         val mcpRequireToken = preferences[PreferencesKeys.MCP_REQUIRE_TOKEN] ?: false
-        val mcpToken = preferences[PreferencesKeys.MCP_TOKEN] ?: ""
+        // 敏感值落盘是密文,读出来要解密(见 SecurePrefs)
+        val mcpToken = SecurePrefs.open(preferences[PreferencesKeys.MCP_TOKEN])
 
         val mcpForegroundKeepAlive = preferences[PreferencesKeys.MCP_FOREGROUND_KEEPALIVE] ?: false
         val mcpPersistentNotification = preferences[PreferencesKeys.MCP_PERSISTENT_NOTIFICATION] ?: false
@@ -370,9 +372,9 @@ object SettingsManager {
         // 【新增】加载自定义签名文件
         val signCustomEnabled = preferences[PreferencesKeys.SIGN_ENABLED] ?: false
         val signStorePath = preferences[PreferencesKeys.SIGN_STORE_PATH] ?: ""
-        val signStorePassword = preferences[PreferencesKeys.SIGN_STORE_PASSWORD] ?: ""
+        val signStorePassword = SecurePrefs.open(preferences[PreferencesKeys.SIGN_STORE_PASSWORD])
         val signKeyAlias = preferences[PreferencesKeys.SIGN_KEY_ALIAS] ?: ""
-        val signKeyPassword = preferences[PreferencesKeys.SIGN_KEY_PASSWORD] ?: ""
+        val signKeyPassword = SecurePrefs.open(preferences[PreferencesKeys.SIGN_KEY_PASSWORD])
 
         updateSettings(
             SettingsData(
@@ -495,7 +497,7 @@ object SettingsManager {
             preferences[PreferencesKeys.MCP_ENABLED] = currentSettings.mcpEnabled
             preferences[PreferencesKeys.MCP_PORT] = currentSettings.mcpPort
             preferences[PreferencesKeys.MCP_REQUIRE_TOKEN] = currentSettings.mcpRequireToken
-            preferences[PreferencesKeys.MCP_TOKEN] = currentSettings.mcpToken
+            preferences[PreferencesKeys.MCP_TOKEN] = SecurePrefs.seal(currentSettings.mcpToken)
             preferences[PreferencesKeys.MCP_FOREGROUND_KEEPALIVE] = currentSettings.mcpForegroundKeepAlive
             preferences[PreferencesKeys.MCP_PERSISTENT_NOTIFICATION] = currentSettings.mcpPersistentNotification
             preferences[PreferencesKeys.MCP_BATTERY_EXEMPT] = currentSettings.mcpBatteryExempt
@@ -522,9 +524,9 @@ object SettingsManager {
             // 【新增】保存自定义签名文件
             preferences[PreferencesKeys.SIGN_ENABLED] = currentSettings.signCustomEnabled
             preferences[PreferencesKeys.SIGN_STORE_PATH] = currentSettings.signStorePath
-            preferences[PreferencesKeys.SIGN_STORE_PASSWORD] = currentSettings.signStorePassword
+            preferences[PreferencesKeys.SIGN_STORE_PASSWORD] = SecurePrefs.seal(currentSettings.signStorePassword)
             preferences[PreferencesKeys.SIGN_KEY_ALIAS] = currentSettings.signKeyAlias
-            preferences[PreferencesKeys.SIGN_KEY_PASSWORD] = currentSettings.signKeyPassword
+            preferences[PreferencesKeys.SIGN_KEY_PASSWORD] = SecurePrefs.seal(currentSettings.signKeyPassword)
         }
         notifyListeners()
     }
@@ -545,8 +547,10 @@ object SettingsManager {
      */
     fun getBuildType(projectPath: String?): com.luaforge.studio.build.BuildType? {
         if (projectPath.isNullOrBlank()) return null
+        // 没有记录时返回 null,交给调用方决定默认值(构建对话框用自己的默认);
+        // 有记录则走枚举的统一解析,避免"这里一套规则、别处另一套"。
         val name = currentSettings.buildTypeByProject[normalizeProjectPath(projectPath)] ?: return null
-        return com.luaforge.studio.build.BuildType.entries.firstOrNull { it.name == name }
+        return com.luaforge.studio.build.BuildType.fromName(name)
     }
 
     /** 记住某项目这次确认的构建类型。 */

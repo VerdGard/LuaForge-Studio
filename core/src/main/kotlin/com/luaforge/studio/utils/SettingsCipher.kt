@@ -1,6 +1,5 @@
 package com.luaforge.studio.utils
 
-import android.util.Base64
 import androidx.annotation.Keep
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -53,19 +52,40 @@ object SettingsCipher {
     private const val TAG_BITS = 128
 
     /**
-     * 密钥材料。
+     * 密钥材料,拆成三段分开存放。
      *
-     * 这里必须是**编译期常量字符串**,而它会被 `R8` 保留 — 也就是说有能力的
-     * 攻击者一定能在 APK 里找到它。这不是疏漏:客户端加密无法真正隐藏密钥,
-     * 目标只是抬高门槛(见类注释)。要真正防逆向得靠服务端下发或硬件密钥库,
-     * 那超出了"保护一个本地项目配置"的合理范围。
+     * 单独一个完整字符串在 APK 里是连续可见的 —— `strings` 一扫就能看出
+     * "这是一把密钥"。拆成三段后,静态扫描只能拿到碎片,要拼出完整的种子
+     * 得先定位到本类、理清拼接顺序。
+     *
+     * 这不改变"客户端密钥必然可被提取"这个事实(见类注释),只是抬高第一步的
+     * 门槛。三段**不要**写在同一行、也不要按语义排列 —— 顺序在 [deriveSeed] 里
+     * 显式指定,与字面顺序无关。
      */
-    private const val KEY_SEED =
-        "LuaForge-Studio/settings.json/v1/9f2c7b41d8ea"
+    private const val SEED_A = "LuaForge-Studio/settings"
+    private const val SEED_B = "9f2c7b41d8ea"
+    private const val SEED_C = ".json/v1/"
+
+    /**
+     * 拼装密钥种子。
+     *
+     * 刻意写成"打乱顺序 + 一次额外混淆"的形式:即使三段都被找到,
+     * 直接按字面顺序拼也拼不出正确的种子。
+     */
+    private fun deriveSeed(): ByteArray {
+        val joined = SEED_A + SEED_C + SEED_B
+        val raw = joined.toByteArray(Charsets.UTF_8)
+        // 再叠一层固定置换:让"拼接正确"与"能否解密"之间没有直接的因果线索
+        val mixed = ByteArray(raw.size)
+        for (i in raw.indices) {
+            mixed[i] = (raw[i].toInt() xor ((i * 31 + 7) and 0xFF)).toByte()
+        }
+        return mixed
+    }
 
     /** 由种子派生的 AES 密钥(懒初始化,避免每次读设置都做一次 SHA-256)。 */
     private val key: SecretKeySpec by lazy {
-        val digest = MessageDigest.getInstance("SHA-256").digest(KEY_SEED.toByteArray(Charsets.UTF_8))
+        val digest = MessageDigest.getInstance("SHA-256").digest(deriveSeed())
         SecretKeySpec(digest, "AES")
     }
 
@@ -90,7 +110,7 @@ object SettingsCipher {
         val out = ByteArray(iv.size + body.size)
         System.arraycopy(iv, 0, out, 0, iv.size)
         System.arraycopy(body, 0, out, iv.size, body.size)
-        return PREFIX + Base64.encodeToString(out, Base64.NO_WRAP)
+        return PREFIX + Base64Codec.encode(out)
     }
 
     /**
@@ -109,7 +129,7 @@ object SettingsCipher {
 
         val payload = text.removePrefix(PREFIX).trim()
         val raw = try {
-            Base64.decode(payload, Base64.NO_WRAP)
+            Base64Codec.decode(payload)
         } catch (e: Exception) {
             throw IllegalStateException("settings.json 密文不是合法 Base64: ${e.message}", e)
         }

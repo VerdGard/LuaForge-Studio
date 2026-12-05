@@ -5,16 +5,16 @@ kotlin = "2.3.10"
 maven-publish = "0.36.0"
 
 # Compose 版本 - 显式指定所有库版本
-compose-ui = "1.8.0-alpha08"
-compose-foundation = "1.8.0-alpha08"
-compose-animation = "1.8.0-alpha08"
-compose-material = "1.8.0-alpha08"
+compose-ui = "1.8.3"
+compose-foundation = "1.8.3"
+compose-animation = "1.8.3"
+compose-material = "1.8.3"
 compose-material-icons = "1.7.8"
-material3 = "1.4.0-alpha14"
+material3 = "1.4.0"
 
 # AndroidX Core & Lifecycle
-core-ktx = "1.18.0-rc01"
-core = "1.18.0-rc01"
+core-ktx = "1.18.0"
+core = "1.18.0"
 activity-compose = "1.12.4"
 lifecycle = "2.10.0"
 
@@ -25,16 +25,16 @@ navigation = "2.9.7"
 datastore = "1.2.0"
 
 # Material & Accompanist
-material = "1.14.0-alpha09"
+material = "1.14.0"
 accompanist-permissions = "0.37.3"
 
 # Third-party Libraries
 compose-scrollbars = "1.0.4"
 coil-compose = "2.7.0"
-activity = "1.13.0-rc01"
+activity = "1.13.0"
 appcompat = "1.7.1"
 annotation = "1.9.1"
-collection = "1.6.0-rc01"
+collection = "1.6.0"
 constraintlayout = "2.2.1"
 coordinatorlayout = "1.3.0"
 customview = "1.2.0"
@@ -53,11 +53,11 @@ swiperefreshlayout = "1.2.0"
 slidingpanelayout = "1.2.0"
 recyclerview = "1.4.0"
 transition = "1.7.0"
-window = "1.6.0-alpha01"
+window = "1.5.1"
 viewpager = "1.1.0"
 viewpager2 = "1.1.0"
 cardview = "1.0.0"
-browser = "1.10.0-alpha04"
+browser = "1.10.0"
 
 # Networking & Parsing
 gson = "2.13.2"
@@ -75,6 +75,8 @@ ktoast = "1.0.4"
 # Editor module versions
 androidx-annotation = "1.9.1"
 junit = "4.13.2"
+kotlinx-coroutines-test = "1.9.0"
+org-json = "20250107"
 truth = "1.4.4"
 robolectric = "4.16.1"
 test-ext-junit = "1.3.0"
@@ -171,6 +173,8 @@ ktoast = { module = "io.github.tarifchakder.ktoast:ktoast", version.ref = "ktoas
 androidx-annotation = { module = "androidx.annotation:annotation", version.ref = "androidx-annotation" }
 kotlin-stdlib = "org.jetbrains.kotlin:kotlin-stdlib:2.3.10"
 junit = { module = "junit:junit", version.ref = "junit" }
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx-coroutines-test" }
+org-json = { module = "org.json:json", version.ref = "org-json" }
 truth = { module = "com.google.truth:truth", version.ref = "truth" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "test-ext-junit" }

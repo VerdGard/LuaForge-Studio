@@ -36,3 +36,7 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# Python 工具脚本的字节码缓存
+__pycache__/
+*.pyc

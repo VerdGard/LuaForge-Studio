@@ -4367,17 +4367,11 @@ object McpTools {
             .put("content", JSONArray().put(JSONObject().put("type", "text").put("text", message)))
             .put("isError", true)
 
+    // 工具声明与参数 schema 的构造已抽到 McpSchema(纯 JSON 构造,可单测)。
+    // 这里保留同名薄包装,是为了不改动近 3000 行的工具清单 —— 那属于
+    // "为了重构而重构",只会引入风险而不产生收益。
     private fun tool(name: String, description: String, properties: JSONObject, required: Array<String> = emptyArray()): JSONObject =
-        JSONObject()
-            .put("name", name)
-            .put("description", description)
-            .put(
-                "inputSchema",
-                JSONObject()
-                    .put("type", "object")
-                    .put("properties", properties)
-                    .put("required", JSONArray(required.toList()))
-            )
+        McpSchema.tool(name, description, properties, required)
 
     /**
      * 把 Map/List/基本类型递归转换为 JSONObject/JSONArray。
@@ -4407,18 +4401,11 @@ object McpTools {
         }
     }
 
-    private fun obj(vararg pairs: Pair<String, JSONObject>): JSONObject {
-        val result = JSONObject()
-        pairs.forEach { (key, value) -> result.put(key, value) }
-        return result
-    }
+    private fun obj(vararg pairs: Pair<String, JSONObject>): JSONObject = McpSchema.obj(*pairs)
 
-    private fun strProp(description: String): JSONObject =
-        JSONObject().put("type", "string").put("description", description)
+    private fun strProp(description: String): JSONObject = McpSchema.strProp(description)
 
-    private fun intProp(description: String): JSONObject =
-        JSONObject().put("type", "integer").put("description", description)
+    private fun intProp(description: String): JSONObject = McpSchema.intProp(description)
 
-    private fun boolProp(description: String): JSONObject =
-        JSONObject().put("type", "boolean").put("description", description)
+    private fun boolProp(description: String): JSONObject = McpSchema.boolProp(description)
 }
