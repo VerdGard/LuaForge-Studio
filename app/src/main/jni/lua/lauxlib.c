@@ -24,6 +24,9 @@
 #include "lua.h"
 
 #include "lauxlib.h"
+
+/* LFC1 文件容器(可选的自定义加密方案)的解封装 */
+#include "lfcontainer.c"
 #include "llimits.h"
 #include "json_parser.h"
 
@@ -846,6 +849,52 @@ LUALIB_API int luaL_loadfilex(lua_State *L, const char *filename,
     lf.n = 0;
     if (skipcomment(lf.f, &c))  /* read initial portion */
         lf.buff[lf.n++] = '\n';  /* add newline to correct line numbers */
+
+    /*
+    ** LFC1 文件容器(可选的自定义加密方案)在这里透明解开。
+    **
+    ** 放在这个位置的理由:脚本的所有加载路径(doFile、require 的
+    ** searchpath、dofile、loadfile)最终都进 luaL_loadfilex。在这里拦一次
+    ** 就全覆盖,不必在 Lua 侧挂 searcher,也不用改每个 Java 调用点。
+    **
+    ** 解开后仍走原有流程:得到的是普通字节码(首字节 ESC)或源码,
+    ** 后续判定与执行逻辑完全不变。
+    */
+    if (filename && c == 'L') {
+        fseek(lf.f, 0, SEEK_END);
+        long lfc_size = ftell(lf.f);
+        fseek(lf.f, 0, SEEK_SET);
+        if (lfc_size > 0 && lfc_size < (64L * 1024 * 1024)) {
+            uint8_t *lfc_raw = (uint8_t *) malloc((size_t) lfc_size);
+            if (lfc_raw && fread(lfc_raw, 1, (size_t) lfc_size, lf.f) == (size_t) lfc_size) {
+                size_t lfc_plain_len = 0;
+                uint8_t *lfc_plain = lfc_open(lfc_raw, (size_t) lfc_size, &lfc_plain_len);
+                free(lfc_raw);
+                if (lfc_plain) {
+                    /*
+                    ** 用 lua_load + LoadS,而不是 luaL_loadbuffer:
+                    ** 后者在本文件里定义于 luaL_loadfilex 之后(且是宏,展开成
+                    ** luaL_loadbufferx),在这里调用会缺前向声明。LoadS/getS
+                    ** 定义在前面,用它们零成本。
+                    */
+                    LoadS lfc_ls;
+                    lfc_ls.s = (const char *) lfc_plain;
+                    lfc_ls.size = lfc_plain_len;
+                    status = lua_load(L, getS, &lfc_ls, lua_tostring(L, -1), mode);
+                    free(lfc_plain);
+                    fclose(lf.f);
+                    lua_remove(L, fnameindex);
+                    return status;
+                }
+            } else {
+                free(lfc_raw);
+            }
+            fseek(lf.f, 0, SEEK_SET);
+            lf.n = 0;
+            if (skipcomment(lf.f, &c))
+                lf.buff[lf.n++] = '\n';
+        }
+    }
 
     if (c == LUA_SIGNATURE[0]) {  /* binary file? */
         lf.n = 0;  /* remove possible newline */

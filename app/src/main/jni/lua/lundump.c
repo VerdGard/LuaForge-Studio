@@ -331,26 +331,49 @@ static void readAndCheckSignature(LoadState *S) {
     char marker = (char) loadByte(S);
 
     if ((unsigned char) marker == LF_SIG_MARK) {
-        /* 新格式 */
+        /*
+        ** 新格式。接受**两种**签名体:
+        **   1) 当前生效的标识(用户开了自定义标识时的项目脚本);
+        **   2) 编译期默认标识。
+        **
+        ** 为什么第 2 种也要接受:包内 `assets/lua/*.lua`(import.lua 等内置
+        ** 运行时脚本)是模板阶段编译的,与项目的自定义标识无关。若只认当前
+        ** 标识,开启自定义标识后这些内置脚本会全部读不出来,启动即崩。
+        **
+        ** 这只放宽"读",不影响"写":dump 一律用当前标识,产物里的项目脚本
+        ** 仍然是自定义标识。
+        */
         const char *expectBody;
         size_t expectLen = lf_signature_body(&expectBody);
         size_t len = (size_t) loadByte(S);
         char buff[LF_SIG_MAX];
+        int matched;
 
         if (len > LF_SIG_MAX)
             error(S, "not a binary chunk");
         loadVector(S, buff, len);
-        if (len != expectLen || memcmp(expectBody, buff, len) != 0)
+
+        matched = (len == expectLen && memcmp(expectBody, buff, len) == 0)
+               || (len == LF_SIG_DEFAULT_LEN
+                   && memcmp(LF_SIG_DEFAULT, buff, len) == 0);
+        if (!matched)
             error(S, "not a binary chunk");
         return;
     }
 
     /*
-    ** 旧格式:ESC 之后是默认签名体,且**没有**长度字节。
-    ** 仅在当前 VM 使用默认签名体时才可能匹配 —— 用户设了自定义标识后,
-    ** 旧包本来就不该被这个 VM 当作合法字节码。
+    ** 旧格式:ESC 之后是**默认**签名体,且没有长度字节。
+    **
+    ** 这里**不能**再用 lf_sig_is_default() 做前置条件 —— 那是个真实踩过的坑:
+    ** 构建出的包里,`assets/lua/*.lua`(import.lua 等内置脚本)是在模板阶段
+    ** 就用**默认标识**编译好的,与用户是否开启自定义标识无关。
+    ** 一旦加了那个条件,开启自定义标识后这些内置脚本全部读不出来,
+    ** 启动即报 "bad binary format (not a binary chunk)"。
+    **
+    ** 正确语义:旧格式永远按默认标识校验;新格式按当前标识校验。
+    ** 两者靠 0xF1 标记区分,互不干扰。
     */
-    if (lf_sig_is_default()) {
+    {
         char buff[LF_SIG_MAX];
         size_t rest = LF_SIG_DEFAULT_LEN - 1;
         if (marker != LF_SIG_DEFAULT[0])
@@ -360,8 +383,6 @@ static void readAndCheckSignature(LoadState *S) {
             error(S, "not a binary chunk");
         return;
     }
-
-    error(S, "not a binary chunk");
 }
 
 static void checkHeader(LoadState *S) {
