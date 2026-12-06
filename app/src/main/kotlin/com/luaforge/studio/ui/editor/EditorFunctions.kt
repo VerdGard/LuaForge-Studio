@@ -373,7 +373,9 @@ val mavenDependencies = try {
                 abiTarget,                   // 打包目标架构(通用/arm64-v8a/armeabi-v7a)
                 skipCompileFiles,            // 跳过编译(不加密)的文件
                 buildSlimEnabled,            // 构建精简(全局设置,默认关闭)
-                packageMode                  // 打包方式(普通加密 / dex / so)
+                packageMode,                 // 打包方式(普通加密 / dex / so)
+                // 是否用项目名替换字节码签名里的 "LuaForge-Studio"
+                SettingsManager.currentSettings.buildUseProjectSignature
             )
 
             // 构建后再次检查内存

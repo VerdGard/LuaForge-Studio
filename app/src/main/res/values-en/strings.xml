@@ -797,4 +797,6 @@
     <string name="attribute_merge_dex_desc">Merge libs/*.dex into classes*.dex and promote lib/&lt;abi&gt;/*.so to the APK root lib/. When off, they stay in assets and are copied to private storage at runtime.</string>
     <string name="settings_crash_share">Report</string>
     <string name="settings_crash_share_failed">Unable to open share sheet</string>
+    <string name="settings_build_project_signature">Use project as bytecode signature</string>
+    <string name="settings_build_project_signature_desc">When on, the bytecode signature uses this project name instead of LuaForge-Studio. Affects only scripts encrypted by this build; existing installs are unchanged.</string>
 </resources>

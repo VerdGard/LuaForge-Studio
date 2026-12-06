@@ -229,7 +229,13 @@ class ApkBuilder {
              *
              * 同样是追加参数,理由与 buildSlimEnabled 相同。
              */
-            packageMode: PackageMode = PackageMode.PLAIN_ENC
+            packageMode: PackageMode = PackageMode.PLAIN_ENC,
+            /**
+             * 是否用项目名替换字节码签名里的 "LuaForge-Studio"。
+             *
+             * 同样是追加参数(理由同上)。默认 false,保证不改变既有构建行为。
+             */
+            useProjectSignature: Boolean = false
         ): String {
             // 串行化:同一时刻只允许一个构建占用共享 LuaState 与缓存目录。
             // 若已有构建在跑,这里会**排队等待**而不是失败 —— 但要明确告诉用户
@@ -247,7 +253,7 @@ class ApkBuilder {
                     versionCode, iconPath, permissions, isDebug, outputPath,
                     minSdkVersion, targetSdkVersion, mavenDependencies, buildType,
                     encryptEnabled, mergeDexEnabled, abiTarget, skipCompileFiles,
-                    buildSlimEnabled, packageMode
+                    buildSlimEnabled, packageMode, useProjectSignature
                 )
             } finally {
                 buildLock.unlock()
@@ -276,7 +282,8 @@ class ApkBuilder {
             abiTarget: AbiTarget,
             skipCompileFiles: List<String>,
             buildSlimEnabled: Boolean,
-            packageMode: PackageMode
+            packageMode: PackageMode,
+            useProjectSignature: Boolean = false
         ): String {
             LogCatcher.i("ApkBuilder", "开始构建APK")
             LogCatcher.i("ApkBuilder", "项目路径: $projectPath")
@@ -1172,8 +1179,17 @@ class ApkBuilder {
                     )
                 }
 
-                // 8. 按构建类型覆盖 settings.json 的调试模式
+                // 7.9 计算字节码签名标识
+                //
+                // 必须在这里算出来(而不是等到加密那一步):它要同时写进
+                // settings.json,让**运行时**知道该用哪个签名去 undump。
+                // 只在构建期设置、不写进产物的话,自定义签名的包打出来
+                // 自己读不回来 —— 表现为启动即 "not a binary chunk"。
+                val signatureBody = if (useProjectSignature) sanitizeSignature(appName) else null
+
+                // 8. 按构建类型覆盖 settings.json 的调试模式与签名标识
                 applyBuildSettingsOverrides(assetsDir, buildType.debugOverride)
+                applySignatureOverride(assetsDir, signatureBody)
 
                 // 9. 加密项目文件(未加密版跳过,保持明文)
                 stepNanos = BuildLogger.stepBegin(blog, "69 编译加密脚本", "encrypt=$encryptLua")
@@ -1190,7 +1206,7 @@ class ApkBuilder {
                             L.top = 0
                         }
                     }
-                    encryptProjectFiles(L, assetsDir, skipCompileFiles)
+                    encryptProjectFiles(L, assetsDir, skipCompileFiles, signatureBody)
                     BuildLogger.stepEnd(blog, "69 编译加密脚本", stepNanos)
                 } else {
                     LogCatcher.i("ApkBuilder", "未加密版:跳过项目文件加密")
@@ -1569,6 +1585,52 @@ class ApkBuilder {
          *
          * @param debugOverride null 表示沿用项目自身设置,不做修改
          */
+        /**
+         * 把字节码签名标识写进产物的 `settings.json`。
+         *
+         * ## 为什么必须写进产物
+         *
+         * 签名是"什么字节序列算本 VM 的字节码"这一契约的两端:
+         * 构建期用它 dump,运行期必须用**同一个**去 undump。
+         * 只在构建期 `LuaState.setBytecodeSignature(...)` 而不落到配置里,
+         * 打出来的包装到设备上就解不开自己的脚本 —— 报 "not a binary chunk"。
+         *
+         * ## 字段名
+         *
+         * `bytecode_signature`,与 `application` 平级(它的作用范围是整个
+         * 产物,不属于应用元信息)。
+         *
+         * @param body null 表示用默认标识;此时**移除**该字段,让产物保持
+         *             与旧版本完全一致的形态(少一个字段,不影响旧运行时)。
+         */
+        private fun applySignatureOverride(assetsDir: File, body: String?) {
+            val settingsFile = File(assetsDir, "settings.json")
+            if (!settingsFile.exists()) return
+
+            try {
+                val parsed = JsonUtil.parseObject(SettingsFile.readText(settingsFile))
+                val jsonMap = parsed.toMutableMap()
+
+                if (body == null) {
+                    jsonMap.remove(SIGNATURE_FIELD)
+                } else {
+                    jsonMap[SIGNATURE_FIELD] = body
+                }
+
+                SettingsFile.write(settingsFile, JSONObject(jsonMap).toString(4))
+                LogCatcher.i(
+                    "ApkBuilder",
+                    if (body == null) "字节码签名: 默认" else "字节码签名已写入产物: $body"
+                )
+            } catch (e: Exception) {
+                // 写不进去就意味着运行时会用默认签名去解自定义签名的脚本,
+                // 必然失败。不能静默,直接中止构建。
+                throw IllegalStateException(
+                    "写入字节码签名到 settings.json 失败: ${ApkIO.describeChain(e)}", e
+                )
+            }
+        }
+
         private fun applyBuildSettingsOverrides(assetsDir: File, debugOverride: Boolean?) {
             if (debugOverride == null) return
 
@@ -1597,7 +1659,9 @@ class ApkBuilder {
         private fun encryptProjectFiles(
             L: LuaState,
             assetsDir: File,
-            skipCompileFiles: List<String>
+            skipCompileFiles: List<String>,
+            /** 自定义字节码签名体;null 表示用默认的 "LuaForge-Studio"。 */
+            signatureBody: String? = null
         ) {
             LogCatcher.i("ApkBuilder", "开始加密项目文件")
 
@@ -1617,7 +1681,24 @@ class ApkBuilder {
 
             val counters =
                 intArrayOf(0, 0, 0, 0) // [luaEncrypted, alyEncrypted, luaFailed, alyFailed]
-            encryptDirectoryRecursive(L, assetsDir, assetsDir, counters, skipSet)
+
+            // 签名是**进程级全局**(见 lua.h 里 LF_SIG_MARK 的说明),dump 与 load
+            // 必须一致。这里显式建立作用域:加密期间用本次构建的标识,结束后
+            // 立刻恢复默认 —— 否则 IDE 进程里后续的编辑器内运行会沿用它,
+            // 导致自己写出的字节码自己读不回来。
+            val previousSignature = signatureBody
+            if (signatureBody != null) {
+                LuaState.setBytecodeSignature(signatureBody)
+                LogCatcher.i("ApkBuilder", "字节码签名已设为: $signatureBody")
+            }
+            try {
+                encryptDirectoryRecursive(L, assetsDir, assetsDir, counters, skipSet)
+            } finally {
+                if (previousSignature != null) {
+                    LuaState.setBytecodeSignature(null)
+                    LogCatcher.i("ApkBuilder", "字节码签名已恢复默认")
+                }
+            }
 
             val summary =
                 "Lua成功 ${counters[0]} 个, ALY成功 ${counters[1]} 个, " +
@@ -2636,6 +2717,21 @@ class ApkBuilder {
          */
         private const val MERGED_SO_MARKER = ".merged_so"
 
+        /**
+         * 字节码签名体的字节上限。
+         *
+         * C 侧用 1 字节存长度(上限 255),这里留出余量选 200 ——
+         * 项目名极少有这么长,而留余量可以避免"刚好卡在边界"的诡异截断。
+         */
+        private const val MAX_SIGNATURE_BYTES = 200
+
+        /**
+         * 产物 `settings.json` 里存放字节码签名标识的字段名。
+         *
+         * 与 core 侧 `LuaActivity` 读取的字段名必须一致。
+         */
+        private const val SIGNATURE_FIELD = "bytecode_signature"
+
         private fun mergeLibsDexToApkRoot(assetsDir: File, workDir: File) {
             val libsDir = File(assetsDir, "libs")
             if (!libsDir.exists() || !libsDir.isDirectory) return
@@ -2704,6 +2800,47 @@ class ApkBuilder {
          *
          * @param abiTarget 仅提升目标架构的目录,与 [applyAbiFilter] 保持一致
          */
+        /**
+         * 把项目名转成可用的字节码签名体。
+         *
+         * ## 为什么需要清洗
+         *
+         * 签名体是**二进制头部的一段字节**,不是给人看的字符串。直接用项目名
+         * 会有三类问题:
+         *
+         * 1. **控制字符**:项目名理论上可含换行等,写进头部会让头部布局错位;
+         * 2. **过长**:签名体长度用 1 字节表示(上限 255),超长会被 C 侧截断,
+         *    而 UI 上看到的名字与产物里实际的标识不一致,排查时会很困惑;
+         * 3. **空串**:空串在 C 侧表示"用默认值",会让开关看起来没生效。
+         *
+         * 因此统一做:去掉控制字符 -> 去首尾空白 -> 截断到安全长度 -> 兜底默认。
+         *
+         * 不限制为 ASCII:签名体按字节比较,UTF-8 中文项目名同样可用,
+         * 只要总字节数不超限。
+         */
+        private fun sanitizeSignature(name: String): String? {
+            // 控制字符(含 \n \r \t \0)会让二进制头部出现意外字节
+            val cleaned = name.filter { it.code >= 0x20 && it.code != 0x7F }
+                .trim()
+            if (cleaned.isEmpty()) {
+                LogCatcher.w("ApkBuilder", "项目名为空,字节码签名回退默认")
+                return null
+            }
+
+            // 上限 200 字节:留出余量,避免 UTF-8 多字节字符把长度推到 255 边界
+            val bytes = cleaned.toByteArray(Charsets.UTF_8)
+            if (bytes.size <= MAX_SIGNATURE_BYTES) return cleaned
+
+            // 按字节截断后可能切坏一个多字节字符,用解码时丢弃尾部残缺的方式修正
+            val truncated = String(bytes, 0, MAX_SIGNATURE_BYTES, Charsets.UTF_8)
+                .let { if (it.lastOrNull()?.code == 0xFFFD) it.dropLast(1) else it }
+            LogCatcher.w(
+                "ApkBuilder",
+                "项目名过长(${bytes.size} 字节),字节码签名截断为: $truncated"
+            )
+            return truncated
+        }
+
         private fun mergeProjectSoToApkRoot(
             assetsDir: File,
             workDir: File,

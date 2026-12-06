@@ -1774,6 +1774,30 @@ LUALIB_API int luaopen_luajava(lua_State *L) {
 *      LuaJava API Functin
 ************************************************************************/
 
+/*
+** 设置字节码签名体(不含首字节 ESC)。
+**
+** 由 LuaState.setBytecodeSignature(String) 调用。传 null 或空串恢复默认,
+** 行为与从未调用时完全一致。
+**
+** 为什么放在 luajava 这个 .so:lua 是**静态库**,被多个模块各自链接。
+** 若把可变全局放在 lua 静态库里,每个 so 会各有一份副本,设置不到别处去。
+** 而实际运行时 Lua 是由 luajava 这个 so 提供(LuaState 只 loadLibrary("luajava")),
+** 所以签名变量放在这里、也只有这一份,不存在分裂。
+*/
+JNIEXPORT void JNICALL
+Java_com_luajava_LuaState__1setBytecodeSignature(JNIEnv *env, jclass clazz,
+                                                  jstring jbody) {
+    if (jbody == NULL) {
+        lf_set_signature(NULL);
+        return;
+    }
+    const char *body = (*env)->GetStringUTFChars(env, jbody, NULL);
+    if (body == NULL) return;
+    lf_set_signature(body);
+    (*env)->ReleaseStringUTFChars(env, jbody, body);
+}
+
 JNIEXPORT void JNICALL
 Java_com_luajava_LuaState__1openLuajava(JNIEnv *env, jobject jobj, jlong cptr) {
     lua_State *L;

@@ -112,6 +112,27 @@ public class LuaState {
         System.loadLibrary(LUAJAVA_LIB);
     }
 
+    /**
+     * 设置字节码签名标识(用于替换默认的 "LuaForge-Studio")。
+     *
+     * <p>签名决定"什么字节序列被认作本 VM 的字节码"。默认值是
+     * {@code "LuaForge-Studio"},构建产物可以换成项目名,让字节码头不再
+     * 暴露 IDE 的名字。
+     *
+     * <p><b>必须在 dump 之前调用</b>,且同一个 VM 实例的 dump 与 load 要用
+     * 同一个标识 —— 否则自己写出的字节码自己读不回来。
+     *
+     * <p>首字节固定为 ESC,本方法只替换 ESC 之后的部分,因此不影响
+     * "是否为字节码"的判定(那个判定依赖 ESC 不是合法源码首字符)。
+     *
+     * @param body 新的签名体(不含 ESC);null 或空串恢复默认
+     */
+    public static void setBytecodeSignature(String body) {
+        _setBytecodeSignature(body);
+    }
+
+    private static native void _setBytecodeSignature(String body);
+
     private long luaState;
 
     //private long stateId;

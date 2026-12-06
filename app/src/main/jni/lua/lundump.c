@@ -313,8 +313,59 @@ static void fchecksize(LoadState *S, size_t size, const char *tname) {
 
 #define checksize(S, t)    fchecksize(S,sizeof(t),#t)
 
+/*
+** 读取并校验签名,兼容新旧两种格式。
+**
+**   旧格式: ESC + "LuaForge-Studio\n"             (无格式标记、无长度)
+**   新格式: ESC + 0xF1 + 1 字节长度 N + N 字节体
+**
+** ESC 已由调用方(或本函数)消费,这里从 ESC 之后的第一个字节开始判断:
+**   该字节 == 0xF1 -> 新格式
+**   该字节 == 'L'  -> 旧格式(旧格式该位置恒为 'L')
+**   其它           -> 不是字节码
+**
+** 用固定标记而非"先试解析再回退",是因为 ZIO 输入流不支持回退,
+** 尝试失败时无法把已读字节还回去。
+*/
+static void readAndCheckSignature(LoadState *S) {
+    char marker = (char) loadByte(S);
+
+    if ((unsigned char) marker == LF_SIG_MARK) {
+        /* 新格式 */
+        const char *expectBody;
+        size_t expectLen = lf_signature_body(&expectBody);
+        size_t len = (size_t) loadByte(S);
+        char buff[LF_SIG_MAX];
+
+        if (len > LF_SIG_MAX)
+            error(S, "not a binary chunk");
+        loadVector(S, buff, len);
+        if (len != expectLen || memcmp(expectBody, buff, len) != 0)
+            error(S, "not a binary chunk");
+        return;
+    }
+
+    /*
+    ** 旧格式:ESC 之后是默认签名体,且**没有**长度字节。
+    ** 仅在当前 VM 使用默认签名体时才可能匹配 —— 用户设了自定义标识后,
+    ** 旧包本来就不该被这个 VM 当作合法字节码。
+    */
+    if (lf_sig_is_default()) {
+        char buff[LF_SIG_MAX];
+        size_t rest = LF_SIG_DEFAULT_LEN - 1;
+        if (marker != LF_SIG_DEFAULT[0])
+            error(S, "not a binary chunk");
+        loadVector(S, buff, rest);
+        if (memcmp(LF_SIG_DEFAULT + 1, buff, rest) != 0)
+            error(S, "not a binary chunk");
+        return;
+    }
+
+    error(S, "not a binary chunk");
+}
+
 static void checkHeader(LoadState *S) {
-    checkliteral(S, &LUA_SIGNATURE[1], "not a binary chunk");
+    readAndCheckSignature(S);
     loadByte(S);
     if (loadByte(S) != LUAC_FORMAT)
         error(S, "format mismatch");

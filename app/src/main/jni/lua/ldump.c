@@ -226,7 +226,24 @@ static void dumpFunction(DumpState *D, const Proto *f, TString *psource) {
 }
 
 static void dumpHeader(DumpState *D) {
-    dumpLiteral(D, LUA_SIGNATURE);
+    /*
+    ** 签名:ESC + 格式标记 + 1 字节长度 + 签名体。
+    **
+    **   旧格式: ESC + "LuaForge-Studio\n"                (17 字节)
+    **   新格式: ESC + 0xF1 + 16 + "LuaForge-Studio\n"    (19 字节)
+    **
+    ** 使用 0xF1 标记,读端一次判定即可,不需要回退(ZIO 不支持回退)。
+    ** 详见 lua.h 里 LF_SIG_MARK 的说明。
+    */
+    {
+        const char *body;
+        size_t bodyLen = lf_signature_body(&body);
+
+        dumpByte(D, (lu_byte) (LUA_SIGNATURE[0]));   /* ESC,固定不变 */
+        dumpByte(D, LF_SIG_MARK);                    /* 新格式标记 */
+        dumpByte(D, (lu_byte) (bodyLen & 0xFF));     /* 签名体长度 */
+        dumpBlock(D, body, bodyLen);                 /* 签名体 */
+    }
     dumpByte(D, LUAC_VERSION);
     dumpByte(D, LUAC_FORMAT);
     dumpLiteral(D, LUAC_DATA);

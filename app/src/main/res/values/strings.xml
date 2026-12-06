@@ -795,4 +795,6 @@
     <string name="attribute_merge_dex_desc">把 libs/*.dex 并入 classes 根、lib/&lt;abi&gt;/*.so 提升到 APK 根级 lib/,由系统直接加载。关闭后它们留在 assets 里,运行时再复制到私有目录加载。</string>
     <string name="settings_crash_share">上报</string>
     <string name="settings_crash_share_failed">无法调起分享</string>
+    <string name="settings_build_project_signature">使用项目加密标识</string>
+    <string name="settings_build_project_signature_desc">开启后,加密脚本的字节码标识改用当前项目名,产物里不再出现 LuaForge-Studio 字样。仅影响本次构建的加密脚本,不影响已有安装包。</string>
 </resources>

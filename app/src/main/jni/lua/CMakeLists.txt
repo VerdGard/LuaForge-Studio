@@ -42,6 +42,7 @@ set(LUA_SRCS
         lzio.c
         ludatalib.c
         json_parser.c
+        lfsignature.c
 )
 
 # 创建静态库

@@ -513,3 +513,76 @@ public final class MySecureLoader {
 | 构建期脚本加密 | `app/src/main/kotlin/com/luaforge/studio/build/ApkBuilder.kt` |
 | 载荷抽取/嵌入 | `app/src/main/kotlin/com/luaforge/studio/build/LuaPayloadBuilder.kt` |
 | 载荷运行时读取 | `core/src/main/kotlin/com/luaforge/studio/payload/PayloadContainer.kt` |
+
+## 5. 字节码签名标识
+
+### 5.1 它是什么
+
+`lua.h` 里的 `LUA_SIGNATURE` 是"什么字节序列算本 VM 的字节码"的标记。
+Lua 用它区分**源码**与**预编译字节码**:首字节是 `ESC`(0x1B),
+而 ESC 不是合法的 Lua 源码开头字符,所以这个判定不会误命中源文件。
+
+默认标识是 `ESC + "LuaForge-Studio\n"`。开启
+「设置 → 构建 → 使用项目加密标识」后,ESC 之后的部分换成项目名,
+产物里不再出现 `LuaForge-Studio` 字样。
+
+### 5.2 格式(动这里之前必读)
+
+| | 布局 | 长度 |
+|---|---|---|
+| 旧格式 | `ESC` + `"LuaForge-Studio\n"` | 17 |
+| 新格式 | `ESC` + `0xF1` + 1 字节长度 N + N 字节签名体 | 3 + N |
+
+`0xF1` 是**格式标记**,选它是因为:
+
+- 旧格式该位置恒为 `'L'`(0x4C),不会冲突;
+- 不可打印,不会被误认为源码内容。
+
+有了固定标记,读端**不需要"先试解析再回退"** —— ZIO 输入流不支持回退,
+尝试失败时无法把已读字节还回去。
+
+**首字节必须永远是 ESC**,不能改成可打印字符。`lauxlib.c`、`ldo.c`、
+`lundump.c`、`luv` 全都用 `c == LUA_SIGNATURE[0]` 判断"是不是字节码";
+改成可打印字符会让所有以该字符开头的 `.lua` 被送去 undump,报
+`bad binary format` —— 例如 `LaunchedEffect(...)`、`LazyColumn(...)`
+这类 Compose DSL 调用。
+
+### 5.3 两端必须一致
+
+签名是**契约的两端**:构建期用它 dump,运行期必须用同一个 undump。
+因此签名不只设在构建期,还要写进产物:
+
+```json
+{
+  "bytecode_signature": "我的项目",
+  "application": { ... }
+}
+```
+
+运行期 `LuaActivity.initENV()` 读这个字段并调用
+`LuaState.setBytecodeSignature(...)`。位置在 `initLua` 内,早于
+`doFile` / `require`,所以任何脚本加载之前签名都已就位。
+
+字段缺失表示用默认标识(旧产物的形态),此时不调用 native 设置,
+行为与旧版本完全一致。
+
+### 5.4 兼容性矩阵
+
+| 场景 | 结果 |
+|---|---|
+| 新 VM(默认标识)读旧包 | 支持 |
+| 新 VM(默认标识)读新包 | 支持 |
+| 新 VM(自定义标识)读新包 | 支持 |
+| 新 VM(自定义标识)读旧包 | **拒绝**(旧包本就该用默认标识解) |
+| 旧 VM 读新包 | 不支持(新包总是配新 VM 发布) |
+
+### 5.5 为什么可变签名变量放在 `luajava` so
+
+`lua` 是**静态库**,被 `luajava`、`cjson` 等多个模块各自链接。若把
+`lf_sig_body` 放在 `lua` 静态库里,每个 so 会各有一份副本,设置不到别处去。
+
+而运行时 Lua 实际由 `luajava` 这个 so 提供(`LuaState` 只
+`loadLibrary("luajava")`),所以签名变量定义在 `lfsignature.c`(编进 `lua`
+静态库,最终只进 `luajava`)、JNI 设置入口也放在 `luajava.c`,只有一份,
+不存在分裂。
+

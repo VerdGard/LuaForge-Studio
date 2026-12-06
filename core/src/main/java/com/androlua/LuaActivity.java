@@ -105,6 +105,16 @@ public class LuaActivity extends AppCompatActivity
   private LinearLayout layout;
   private boolean isSetViewed;
   private long lastShow;
+
+  /**
+   * Toast 合并刷新挂起标记。
+   *
+   * 高频 print(循环里打日志、每帧打日志)下,原实现每条都会 setText + show,
+   * 一秒几十条就是几十次布局与绘制 —— 这是"编辑器内运行明显比构建包卡"的
+   * 核心原因:编辑器内运行读的是项目 settings.json,debugmode 默认 true;
+   * 而构建包选 Release 时 debugmode 被覆盖成 false,print 根本不进这条路径。
+   */
+  private boolean toastRefreshPending;
   private Menu optionsMenu;
   private LuaObject mOnKeyDown;
   private LuaObject mOnKeyUp;
@@ -1563,6 +1573,34 @@ public class LuaActivity extends AppCompatActivity
   }
 
   /**
+   * 应用产物声明的字节码签名标识。
+   *
+   * <p>构建期若开启了「使用项目加密标识」,会把签名写进 settings.json 的
+   * {@code bytecode_signature}。运行期必须用同一个值去 undump,否则自己
+   * 写出的字节码自己读不回来(报 "not a binary chunk")。
+   *
+   * <p>字段缺失表示"用默认标识",这是最常见的情况,此时不调用 native 设置,
+   * 行为与旧版本完全一致。
+   */
+  private void applyBytecodeSignature(Map<String, Object> settings) {
+    Object raw = settings.get("bytecode_signature");
+    if (!(raw instanceof String)) return;
+
+    String body = ((String) raw).trim();
+    if (body.isEmpty()) return;
+
+    try {
+      com.luajava.LuaState.setBytecodeSignature(body);
+    } catch (Throwable t) {
+      // 设不上就等于签名不匹配,后续加载必然失败。抛出可读错误,
+      // 而不是让用户看到 "not a binary chunk" 这种无从下手的提示。
+      throw new IllegalStateException(
+          "无法应用字节码签名标识(settings.json 的 bytecode_signature=" + body + "): "
+              + t.getMessage(), t);
+    }
+  }
+
+  /**
    * 校验 {@code settings.json} 里的 {@code encryptor} 声明。
    *
    * <p>没声明 = 无自定义加密,合法(1.7.1 及更早的产物都是这种)。
@@ -1608,18 +1646,27 @@ public class LuaActivity extends AppCompatActivity
               com.luaforge.studio.utils.SettingsCipher.decrypt(
                   com.androlua.util.FileUtil.read(luaDir + "/settings.json")));
 
+      // 字节码签名标识:必须**在任何脚本被加载之前**设置。
+      // initENV 由 initLua 调用,早于 doFile/require,所以这个位置是安全的。
+      applyBytecodeSignature(jsonMap);
+
       // 校验加密方案声明:声明了自定义方案但本机没有对应实现时,
       // 后续所有 require 都读不出脚本。这里提前失败并给出可读原因,
       // 而不是让用户面对"加载脚本失败: 二进制 chunk 损坏"这种提示。
       verifyEncryptorDeclaration(jsonMap);
 
       Map<String, Object> application = (Map<String, Object>) jsonMap.get("application");
+      // application 整段缺失时下面会 NPE;给个空表,让其余默认行为生效
+      if (application == null) application = new java.util.HashMap<>();
 
       String label = (String) application.get("label");
-      Boolean debug = (Boolean) application.get("debugmode");
+      Object debugValue = application.get("debugmode");
 
       setTitle(label);
-      mDebug = debug;
+      // 显式判空:debugmode 缺失时 get 返回 null,直接拆箱成 boolean 会 NPE
+      // (崩溃点在 initENV,栈里只看到 "NullPointerException",很难联想到是
+      //  settings.json 少写了一个字段)。缺失时按 true 处理,与字段默认值一致。
+      mDebug = debugValue instanceof Boolean ? (Boolean) debugValue : true;
 
       @SuppressWarnings("unchecked")
       List<String> globalUtils = (List<String>) jsonMap.get("global_utils");
@@ -1968,15 +2015,27 @@ public class LuaActivity extends AppCompatActivity
       if (toastbuilder.length() > MAX_TOAST_CHARS) {
         toastbuilder.delete(0, toastbuilder.length() - MAX_TOAST_CHARS / 2);
       }
-      View view = toast.getView();
-      if (view != null) {
-        TextView tv = view.findViewById(R.id.toast_text);
-        if (tv != null) {
-          tv.setText(toastbuilder.toString());
-          tv.scrollTo(0, tv.getLineHeight() * tv.getLineCount());
-        }
+      // 合并刷新:同一帧内到达的多条日志只更新一次 UI。
+      // 不这样做的话,循环里连续 print 100 行会触发 100 次 setText + show,
+      // 每次都触发 Toast 窗口的重新测量与绘制。
+      if (!toastRefreshPending) {
+        toastRefreshPending = true;
+        handler.post(
+            new Runnable() {
+              @Override
+              public void run() {
+                toastRefreshPending = false;
+                if (toast == null) return;
+                View view = toast.getView();
+                if (view == null) return;
+                TextView tv = view.findViewById(R.id.toast_text);
+                if (tv != null) {
+                  tv.setText(toastbuilder.toString());
+                  tv.scrollTo(0, tv.getLineHeight() * tv.getLineCount());
+                }
+              }
+            });
       }
-      toast.show();
     }
     lastShow = now;
   }
@@ -1988,9 +2047,18 @@ public class LuaActivity extends AppCompatActivity
    * 逐条 remove 会在高频输出下产生 O(n) 抖动,批量裁剪把均摊成本降到 O(1)。
    */
   private void recordLogLine(String data) {
-    // 注意:TextView.append(...) 返回 void,不能链式调用;须分两句。
-    status.append(data);
-    status.append("\n");
+    // status/list 只在 onError 时才被 setContentView 显示出来。正常运行
+    // (项目自己的布局)时它们是**不可见**的,但 TextView.append 每次都触发
+    // 完整文本重排 + measure,高频 print 下这就是编辑器内运行明显卡顿的主因之一
+    // (构建包通常 debugmode=false,print 不进来,所以显得更流畅)。
+    //
+    // 只在面板确实挂在窗口上时才更新视图,否则仅维护数据模型。
+    boolean visible = status.isAttachedToWindow();
+    if (visible) {
+      // 注意:TextView.append(...) 返回 void,不能链式调用;须分两句。
+      status.append(data);
+      status.append("\n");
+    }
     adapter.add(data);
     int over = adapter.getCount() - MAX_LOG_LINES;
     if (over > 0) {
@@ -2000,6 +2068,7 @@ public class LuaActivity extends AppCompatActivity
         adapter.remove(0);
       }
       adapter.notifyDataSetChanged();
+      if (!visible) return;
       // status 同步裁剪:保留尾部对应的若干行,避免 TextView 文本无限增长
       CharSequence cs = status.getText();
       int keep = MAX_LOG_LINES;

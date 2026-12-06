@@ -121,6 +121,14 @@ private object PreferencesKeys {
     // 【新增】构建辅助:构建时按当前日期改写版本名、版本代码 +1 并写回 settings.json
     val BUILD_AUTO_VERSION = booleanPreferencesKey("build_auto_version")
 
+    /**
+     * 是否用项目名替换字节码签名里的 "LuaForge-Studio"。
+     *
+     * 默认关闭:签名属于"什么算本 VM 的字节码"这一契约,dump 与 load 必须
+     * 用同一个值。默认关闭可以保证升级到本版本后,已有构建行为完全不变。
+     */
+    val BUILD_USE_PROJECT_SIGNATURE = booleanPreferencesKey("build_use_project_signature")
+
     // 【新增】局域网协同开发
     val COLLAB_ENABLED = booleanPreferencesKey("collab_enabled")
     val COLLAB_ROLE = stringPreferencesKey("collab_role")
@@ -349,6 +357,8 @@ object SettingsManager {
 
         // 【新增】构建辅助(默认关闭)
         val buildAutoVersion = preferences[PreferencesKeys.BUILD_AUTO_VERSION] ?: false
+        val buildUseProjectSignature =
+            preferences[PreferencesKeys.BUILD_USE_PROJECT_SIGNATURE] ?: false
 
         // 【新增】每项目上次的构建类型
         val buildTypeByProject: Map<String, String> = try {
@@ -419,7 +429,8 @@ object SettingsManager {
                 abiTarget = abiTarget,                             // 【新增】
                 buildSlimEnabled = buildSlimEnabled,               // 【新增】
                 packageMode = packageMode,                         // 【新增】
-                buildAutoVersion = buildAutoVersion,               // 【新增】
+                buildAutoVersion = buildAutoVersion,
+                buildUseProjectSignature = buildUseProjectSignature,               // 【新增】
                 buildTypeByProject = buildTypeByProject,           // 【新增】
                 collabEnabled = collabEnabled,                     // 【新增】
                 collabRole = collabRole,                           // 【新增】
@@ -508,6 +519,8 @@ object SettingsManager {
             preferences[PreferencesKeys.BUILD_SLIM] = currentSettings.buildSlimEnabled
             preferences[PreferencesKeys.PACKAGE_MODE] = currentSettings.packageMode.name
             preferences[PreferencesKeys.BUILD_AUTO_VERSION] = currentSettings.buildAutoVersion
+            preferences[PreferencesKeys.BUILD_USE_PROJECT_SIGNATURE] =
+                currentSettings.buildUseProjectSignature
             preferences[PreferencesKeys.BUILD_TYPE_BY_PROJECT] =
                 Gson().toJson(currentSettings.buildTypeByProject)
 
@@ -731,6 +744,8 @@ data class SettingsData(
      * 并同步写回项目的 `settings.json`。默认关闭 —— 它会修改用户的项目文件。
      */
     val buildAutoVersion: Boolean = false,
+    /** 用项目名替换字节码签名里的 "LuaForge-Studio"(见 PREFERENCES 注释)。 */
+    val buildUseProjectSignature: Boolean = false,
     /**
      * 每个项目上次确认的构建类型(值为 [com.luaforge.studio.build.BuildType] 的 name)。
      *

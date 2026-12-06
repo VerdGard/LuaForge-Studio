@@ -41,6 +41,60 @@
 */
 #define LUA_SIGNATURE    "\x1bLuaForge-Studio\n"
 
+/*
+** 运行时可变签名。
+**
+** 构建产物可以按项目改名(LuaForge Studio 的「使用项目加密标识」开关),
+** 让字节码头部不再暴露 "LuaForge-Studio" 字样。用户需求来源:未启用自定义
+** 加密时,普通加密的标识也应可换成当前项目名。
+**
+** 关键约束(动这里之前必读):
+** - **首字节必须保持 ESC(0x1B)**。lauxlib.c / ldo.c / lundump.c / luv 全部用
+**   `c == LUA_SIGNATURE[0]` 判断"这是不是字节码",ESC 不是合法 Lua 源码的
+**   开头字符,所以该判定不会误命中源文件。改成可打印字符会让所有以该字符
+**   开头的 .lua 被送去 undump。
+** - 因此可变部分只替换 **ESC 之后** 的内容。
+**
+** 格式(写端与读端必须一致):
+**   旧格式: ESC + "LuaForge-Studio\n"            (17 字节,无长度字节)
+**   新格式: ESC + 0xF1 + 1 字节长度 N + N 字节体
+**
+** 0xF1 是**格式标记**,选这个值是因为它:
+**   - 不可能出现在旧格式的该位置(那里恒为 'L' = 0x4C);
+**   - 不可打印,不会被误认为源文件内容。
+** 有了它,读端不需要"尝试解析再回退"(ZIO 不支持回退),一次判定即可。
+**
+** 未调用 lf_set_signature 时,签名体仍是 "LuaForge-Studio\n",
+** 只是外面多了一层 0xF1 + 长度。这样自定义标识与默认标识走同一条路径,
+** 不需要为"用不用自定义"准备两套读写逻辑。
+*/
+#define LF_SIG_MAX 255
+
+/* 新格式的格式标记(ESC 之后的第一个字节)。 */
+#define LF_SIG_MARK 0xF1
+
+/*
+** 默认签名体 = 编译期 LUA_SIGNATURE 去掉首字节 ESC 的部分。
+**
+** LUA_SIGNATURE 的 sizeof 含结尾 '\0'(共 18),所以体长为 sizeof-2 = 16,
+** 内容为 "LuaForge-Studio\n"(**含**结尾换行,那是旧格式的一部分)。
+** 读写两端都必须用这同一个宏,否则新旧格式判定会错位。
+*/
+#define LF_SIG_DEFAULT      (&LUA_SIGNATURE[1])
+#define LF_SIG_DEFAULT_LEN  (sizeof(LUA_SIGNATURE) - 2)
+
+/* 当前生效的签名体(不含 ESC)。空串表示用默认值。 */
+extern char lf_sig_body[LF_SIG_MAX + 1];
+
+/* 设置签名体;body 为 NULL 或空串时恢复默认。 */
+void lf_set_signature(const char *body);
+
+/* 取当前签名体(已解析默认值),返回 strlen 长度。 */
+size_t lf_signature_body(const char **out);
+
+/* 当前是否使用编译期默认签名体(未调用过 lf_set_signature)。 */
+int lf_sig_is_default(void);
+
 /* option for multiple returns in 'lua_pcall' and 'lua_call' */
 #define LUA_MULTRET    (-1)
 
