@@ -2851,16 +2851,30 @@ class ApkBuilder {
 
             // 上限 200 字节:留出余量,避免 UTF-8 多字节字符把长度推到 255 边界
             val bytes = cleaned.toByteArray(Charsets.UTF_8)
-            if (bytes.size <= MAX_SIGNATURE_BYTES) return cleaned
+            val bounded = if (bytes.size <= MAX_SIGNATURE_BYTES) {
+                cleaned
+            } else {
+                // 按字节截断后可能切坏一个多字节字符,丢弃尾部残缺的那个
+                String(bytes, 0, MAX_SIGNATURE_BYTES, Charsets.UTF_8)
+                    .let { if (it.lastOrNull()?.code == 0xFFFD) it.dropLast(1) else it }
+                    .also {
+                        LogCatcher.w(
+                            "ApkBuilder",
+                            "项目名过长(${bytes.size} 字节),字节码签名截断为: $it"
+                        )
+                    }
+            }
 
-            // 按字节截断后可能切坏一个多字节字符,用解码时丢弃尾部残缺的方式修正
-            val truncated = String(bytes, 0, MAX_SIGNATURE_BYTES, Charsets.UTF_8)
-                .let { if (it.lastOrNull()?.code == 0xFFFD) it.dropLast(1) else it }
-            LogCatcher.w(
-                "ApkBuilder",
-                "项目名过长(${bytes.size} 字节),字节码签名截断为: $truncated"
-            )
-            return truncated
+            // 统一以换行结尾,与默认标识的形态保持一致。
+            //
+            // 默认体是 "LuaForge-Studio\n",末尾的换行让它与紧随其后的
+            // LUAC_VERSION 字节(0x54,即字符 'T')在肉眼上分开。
+            // 自定义体若不补换行,用文本方式打开构建产物会看到
+            // "UnDevelopT" —— 看起来像标识被写坏了,其实只是和版本字节粘在一起。
+            //
+            // 注意:换行是签名体的**一部分**,构建期写入 settings.json 的也是
+            // 同一个字符串,两端一致,不影响校验。
+            return bounded + "\n"
         }
 
         private fun mergeProjectSoToApkRoot(

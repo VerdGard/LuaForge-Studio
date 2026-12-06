@@ -1586,7 +1586,11 @@ public class LuaActivity extends AppCompatActivity
     Object raw = settings.get("bytecode_signature");
     if (!(raw instanceof String)) return;
 
-    String body = ((String) raw).trim();
+    // **不要 trim**:构建期写入的签名体末尾带一个换行(与默认标识
+    // "LuaForge-Studio\n" 保持同一形态),它是签名体的一部分。
+    // 这里若去掉,运行期算出的体就比构建期短一个字节,校验必然失败,
+    // 表现为启动即 "not a binary chunk"。
+    String body = (String) raw;
     if (body.isEmpty()) return;
 
     try {
