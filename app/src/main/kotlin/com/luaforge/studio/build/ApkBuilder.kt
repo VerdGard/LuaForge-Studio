@@ -1,5 +1,6 @@
 package com.luaforge.studio.build
 
+import com.luaforge.studio.build.PayloadCrypto
 import android.content.Context
 import com.android.tools.r8.D8
 import com.luaforge.studio.build.maven.*
@@ -1215,6 +1216,7 @@ class ApkBuilder {
 
                 // 先解析加密方案声明:方案未注册/声明非法要在打包前失败,
                 // 而不是打出一个装上去就崩的包
+                ensureEncryptorsRegistered()
                 val encryptorSpec = resolveEncryptorSpec(assetsDir)
                 BuildLogger.info(
                     blog,
@@ -1548,6 +1550,20 @@ class ApkBuilder {
          * @return 解析出的方案声明;未声明或读取失败时 null
          * @throws IllegalStateException 声明存在但非法,或方案未注册
          */
+        /**
+         * 注册 IDE 侧可用的加密方案。
+         *
+         * 与运行期加载器成对:构建期用 [FileContainerEncryptor] 写、
+         * 运行期用 `FileContainerScriptLoader` 读,两者用同一个 id 对齐。
+         *
+         * 幂等:重复注册同一个 id 只是覆盖成同一个实例,没有副作用。
+         */
+        private fun ensureEncryptorsRegistered() {
+            com.luaforge.studio.crypto.EncryptorRegistry.register(
+                com.luaforge.studio.crypto.FileContainerEncryptor()
+            )
+        }
+
         private fun resolveEncryptorSpec(assetsDir: File):
             com.luaforge.studio.crypto.EncryptorSpec? {
             val settingsFile = File(assetsDir, "settings.json")

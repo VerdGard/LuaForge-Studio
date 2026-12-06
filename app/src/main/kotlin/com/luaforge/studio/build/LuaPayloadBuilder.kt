@@ -1,5 +1,6 @@
 package com.luaforge.studio.build
 
+import com.luaforge.studio.build.PayloadCrypto
 import com.luaforge.studio.utils.LogCatcher
 import java.io.File
 import java.io.FileOutputStream

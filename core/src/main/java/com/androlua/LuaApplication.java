@@ -153,6 +153,14 @@ public class LuaApplication extends Application implements LuaContext {
         CrashHandler.getInstance().init(getApplicationContext());
         // 让 core 侧的运行日志能在外部存储不可写时回退到应用私有目录
         com.luaforge.studio.utils.RuntimeLog.install(getApplicationContext());
+
+        // 注册内置加密方案的**运行期**加载器。
+        //
+        // 只注册加载器,不注册构建期加密器(那是 IDE 侧的事)。两边 id 相同
+        // (FileContainer.ID),契约靠这个 key 对上。
+        com.luaforge.studio.crypto.EncryptorRegistry.register(
+                com.luaforge.studio.crypto.FileContainer.ID,
+                new com.luaforge.studio.crypto.FileContainerScriptLoader());
         mSharedPreferences = getSharedPreferences(this);
 
         //初始化AndroLua工作目录
