@@ -130,6 +130,41 @@
   - `BitmapUtil.md` / `GlideUtil.md` 里以全局 `dp2px` 写法的示例补上局部定义,
     `MCP.md` 中拿 `dp2px` 当 `global_utils` 示例的措辞改掉
 
+### 性能与加密增强
+
+- **修复编辑器内运行明显比构建包卡顿**
+  - 根因是 `debugmode` 的差异,不是解释器:编辑器内运行读的是**项目目录**的
+    `settings.json`,模板默认 `debugmode: true`;而构建包选 Release 时该字段被
+    覆盖成 false,`print` 根本不进这条路径
+  - 于是编辑器内运行时每条 `print` 都:重建/刷新一个 3.5 秒的 Toast,
+    并对离屏的 `TextView` 与 `ListView` 做插入 + 裁剪
+  - 两处都改:Toast 合并刷新(同帧内只更新一次 UI);`recordLogLine` 只在
+    面板真正挂载(`isAttachedToWindow`)时才动 `TextView` —— 该面板只在
+    `onError` 时显示,平时是离屏的
+- **字节码签名可换成项目名**
+  - 新增「设置 → 构建 → 使用项目加密标识」,开启后产物里不再出现
+    `LuaForge-Studio` 字样
+  - 首字节仍固定为 ESC:多处代码用 `c == LUA_SIGNATURE[0]` 判断"是不是字节码",
+    改成可打印字符会让以该字符开头的 `.lua` 被送去 undump
+  - 新格式为 `ESC + 0xF1 + 长度 + 体`,用一个固定标记而非"试解析再回退"
+    （输入流不支持回退）;读端兼容旧格式,新版本能读旧包
+  - 签名是契约两端,所以同时写进产物 `settings.json` 的 `bytecode_signature`,
+    由 `initENV` 在任何脚本加载前应用
+- **自定义加密有了第一个可直接用的方案 `lfc1`**
+  - 此前 `ProjectEncryptor` 只有接口与注册表、**没有任何实现** ——
+    声明了也不会真的加密。现在在 `settings.json` 写
+    `{"encryptor":{"id":"lfc1","version":1}}` 即可
+  - 整文件容器格式:`magic "LFC1" + 版本 + 随机 seed + 密文`,
+    复用与 native 相同的 ChaCha20,不引入第三套算法
+  - 严重区分:加密在 `app`、解密在 `core` —— 构建期加密代码不该随用户 APK
+    发布(与既有 `PayloadCrypto` / `PayloadDecryptor` 的分法一致)
+  - 已知限制:纯密钥流加密而非 AEAD,篡改不会被检测(靠 Lua 字节码自身的
+    格式校验兜底);已是容器的文件跳过不做嵌套
+- **修复 `initENV` 的一处 NPE**:`debugmode` 缺失时 `Boolean` 直接拆箱会崩;
+  `application` 整段缺失同样会崩。已显式判空并给默认值
+- **CI 补跑单元测试**:此前只跑 `assembleRelease`,那 65 个测试从未执行过。
+  现在独立成步,失败时能一眼区分"测试挂了"还是"编译挂了"
+
 ### 工程质量
 
 - **依赖升级到稳定版**:Compose `1.8.0-alpha08` → `1.8.3`、Material3 `1.4.0-alpha14` → `1.4.0`、

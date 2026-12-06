@@ -77,7 +77,9 @@ description: "编写与调试 LuaForge-Studio 的 Lua/.aly 项目,并通过内�
   `LUA_VERSION_MAJOR "5"` / `MINOR "5"` / `RELEASE "0"`,但 `LUA_VERSION_NUM 504`。
   代码基线是 **Lua 5.4 系列**(含 `lua_newuserdatauv`、`lua_resetthread` 等 5.4 专有 API),
   在此之上做了本仓库自定义语法扩展(§1.2)。
-- 预编译块签名被改成本项目专用:`LUA_SIGNATURE = "LuaForge-Studio\n"`(`lua.h:33`)。
+- 预编译块签名被改成本项目专用:`LUA_SIGNATURE = "\x1bLuaForge-Studio\n"`;
+  开启「使用项目加密标识」后,ESC 之后的部分可在构建期换成项目名,
+  详见 `devdoc/ENCRYPTION.md` 第 5 节。
   **标准 `luac` 的产物与它不兼容**,不要外部编译后塞进来。
 
 ### 1.2 相对标准 Lua 的语法扩展
@@ -196,7 +198,9 @@ end
   "user_permission": ["WRITE_EXTERNAL_STORAGE", "READ_EXTERNAL_STORAGE", "INTERNET"],
   "auto_request_permissions": false,
   "implementation": [],
-  "global_utils": []
+  "global_utils": [],
+  "bytecode_signature": "AppName",
+  "encryptor": { "id": "lfc1", "version": 1 }
 }
 ```
 
@@ -215,6 +219,8 @@ end
 | `auto_request_permissions` | Boolean | **是否在应用启动时自动申请 `user_permission` 里尚未授予的运行时权限**。默认 `false`;老项目没有该键时行为不变 | 运行时 `LuaActivity.initENV()` |
 | `implementation` | String[] | Maven 依赖坐标(`group:artifact:version`) | 构建期 `DependencyResolver` |
 | `global_utils` | String[] | 要注入的 Java 工具类白名单 | 运行时 `LuaFunctionRegistrar` |
+| `bytecode_signature` | String | 自定义字节码签名体(不含首字节 ESC)。**由构建写入**,不要手改:它必须与加密脚本时用的标识一致,否则运行时解不开自己的字节码。字段缺失 = 用默认标识 `LuaForge-Studio` | 运行时 `LuaActivity.applyBytecodeSignature` |
+| `encryptor` | Object | 自定义加密方案声明:`{ "id": "lfc1", "version": 1 }`。**缺失是合法的**,表示不使用自定义方案 | 构建期 `ApkBuilder.resolveEncryptorSpec`;运行时 `LuaActivity.verifyEncryptorDeclaration` |
 
 #### `auto_request_permissions` 的精确行为
 

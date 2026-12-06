@@ -407,7 +407,9 @@ class ApkBuilder {
                     skipCompileFiles,
                     buildSlimEnabled,
                     packageMode,
-                    minSdkVersion
+                    minSdkVersion,
+                    appName,
+                    useProjectSignature
                 )
 
                 if (unsignedApkPath == null) {
@@ -1082,7 +1084,11 @@ class ApkBuilder {
             buildSlimEnabled: Boolean = false,
             packageMode: PackageMode = PackageMode.PLAIN_ENC,
             /** 目标 minSdk:D8/R8 的 desugaring 依据。 */
-            minSdkVersion: Int = 21
+            minSdkVersion: Int = 21,
+            /** 应用名(来自 settings.json 的 label),用作可选的自定义字节码签名。 */
+            appName: String = "",
+            /** 是否用 [appName] 替换字节码签名里的 "LuaForge-Studio"。 */
+            useProjectSignature: Boolean = false
         ): String? {
             val L = getSharedLuaState()
             // 复用 bin() 开启的会话;独立调用(如 MCP)时 active 为 null,记录自动跳过
