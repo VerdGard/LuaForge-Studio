@@ -407,7 +407,6 @@
     <string name="code_editor_no_active_file">没有打开的文件</string>
     <string name="code_editor_current_file_not_supported">当前文件不支持</string>
     <string name="code_editor_cannot_get_content">无法获取文件内容</string>
-    <string name="code_editor_layout_helper_not_installed">布局助手未安装</string>
     <string name="code_editor_run_env_not_found">无法启动 Lua 运行环境</string>
     <string name="code_editor_run_permission_denied">权限不足，无法启动运行环境</string>
     <string name="code_editor_run_failed">启动失败: %s</string>

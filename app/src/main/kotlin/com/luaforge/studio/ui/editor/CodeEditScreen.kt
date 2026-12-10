@@ -5,7 +5,6 @@ package com.luaforge.studio.ui.editor
 import android.app.Activity
 import android.content.Context.INPUT_METHOD_SERVICE
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.compose.BackHandler
@@ -46,7 +45,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.androlua.LuaActivity
 import com.luaforge.studio.ProjectItem
 import com.luaforge.studio.R
 import com.luaforge.studio.build.BuildType
@@ -69,6 +67,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.luaforge.studio.uibuilder.LayoutHelperActivity
 
 // 定义覆盖层密封类
 sealed class OverlayScreen {
@@ -458,26 +457,20 @@ fun CodeEditScreen(
             return
         }
 
-        val layoutHelperPath = "${context.filesDir.absolutePath}/layouthelper/main.lua"
-        val layoutHelperFile = File(layoutHelperPath)
-        if (!layoutHelperFile.exists()) {
-            scope.launch {
-                toast.showToast(context.getString(R.string.code_editor_layout_helper_not_installed))
-            }
-            return
-        }
-
-        val intent = Intent(context, LuaActivity::class.java).apply {
-            data = Uri.fromFile(layoutHelperFile)
-            putExtra("layout_content", content)
-            putExtra("luapath", currentFile.absolutePath)
-            // 三方控件支持开关传给布局助手(它以 _G.THIRD_PARTY_WIDGET_SUPPORT 门控类解析)
+        // 布局助手已改为原生 Kotlin 实现(见 uibuilder 包):
+        // 不再启动 Lua VM 去执行 assets/layouthelper/main.lua。
+        //
+        // 好处不只是省掉一次 VM 启动 —— 旧路径里任一控件类不存在就会让整个
+        // 脚本中断(classes.lua 的 importClass 无容错),助手直接起不来;
+        // 新实现按需解析控件,缺一个只影响那一个。
+        val intent = Intent(context, LayoutHelperActivity::class.java).apply {
+            putExtra(LayoutHelperActivity.EXTRA_LAYOUT_CONTENT, content)
+            putExtra(LayoutHelperActivity.EXTRA_LUA_PATH, currentFile.absolutePath)
+            // 三方控件支持开关:关闭时不列出 com.androlua 等三方控件
             putExtra(
-                "third_party_widget_support",
+                LayoutHelperActivity.EXTRA_THIRD_PARTY,
                 SettingsManager.currentSettings.thirdPartyWidgetSupport
             )
-            // 工具型启动:布局助手不进调试浮窗会话(否则浮球打断布局预览)
-            putExtra("debugger_disable", true)
         }
 
         layoutHelperLauncher.launch(intent)
