@@ -325,6 +325,122 @@ class LayoutRenderer(
                 applyBackground(view, text)
                 return true
             }
+            // ---- 枚举型属性:必须查常量表,反射拿不到 ----
+            "orientation" -> {
+                val v = AttributeConstants.ORIENTATION[text.lowercase()]
+                    ?: text.toIntOrNull() ?: return false
+                if (view is android.widget.LinearLayout) {
+                    view.orientation = v
+                    return true
+                }
+                return false
+            }
+            "gravity" -> {
+                val v = AttributeConstants.resolveFlags(text, AttributeConstants.GRAVITY)
+                    ?: return false
+                if (view is android.widget.TextView) {
+                    view.gravity = v
+                    return true
+                }
+                try {
+                    view.javaClass.getMethod("setGravity", Int::class.javaPrimitiveType)
+                        .invoke(view, v)
+                    return true
+                } catch (e: Throwable) {
+                    return false
+                }
+            }
+            "layout_gravity" -> {
+                val v = AttributeConstants.resolveFlags(text, AttributeConstants.GRAVITY)
+                    ?: return false
+                val lp = view.layoutParams
+                if (lp is android.widget.LinearLayout.LayoutParams) {
+                    lp.gravity = v
+                    view.layoutParams = lp
+                    return true
+                }
+                if (lp is android.widget.FrameLayout.LayoutParams) {
+                    lp.gravity = v
+                    view.layoutParams = lp
+                    return true
+                }
+                return setFieldIfPresent(lp ?: return false, "gravity", v)
+            }
+            "layout_scrollFlags" -> {
+                val v = AttributeConstants.resolveFlags(text, AttributeConstants.SCROLL_FLAGS)
+                    ?: return false
+                val lp = view.layoutParams
+                if (lp is com.google.android.material.appbar.AppBarLayout.LayoutParams) {
+                    lp.scrollFlags = v
+                    view.layoutParams = lp
+                    return true
+                }
+                return false
+            }
+            "scaleType" -> {
+                val idx = AttributeConstants.SCALE_TYPE[text] ?: text.toIntOrNull()
+                    ?: return false
+                if (view is android.widget.ImageView) {
+                    view.scaleType = android.widget.ImageView.ScaleType.values()[idx]
+                    return true
+                }
+                return false
+            }
+            "importantForAccessibility" -> {
+                val v = AttributeConstants.IMPORTANT_FOR_ACCESSIBILITY[text.lowercase()]
+                    ?: text.toIntOrNull() ?: return false
+                view.importantForAccessibility = v
+                return true
+            }
+            "layerType" -> {
+                val v = AttributeConstants.LAYER_TYPE[text.lowercase()]
+                    ?: text.toIntOrNull() ?: return false
+                view.setLayerType(v, null)
+                return true
+            }
+            "textAlignment" -> {
+                val v = AttributeConstants.TEXT_ALIGNMENT[text] ?: text.toIntOrNull()
+                    ?: return false
+                if (view is android.widget.TextView) {
+                    view.textAlignment = v
+                    return true
+                }
+                return false
+            }
+            "ellipsize" -> {
+                val at = AttributeConstants.ELLIPSIZE[text.lowercase()] ?: return false
+                if (view is android.widget.TextView) {
+                    view.ellipsize = at as android.text.TextUtils.TruncateAt
+                    return true
+                }
+                return false
+            }
+            "singleLine" -> {
+                if (view is android.widget.TextView) {
+                    view.isSingleLine = text.toBooleanStrictOrNull() ?: (text == "1")
+                    return true
+                }
+                return false
+            }
+            "layout_behavior" -> {
+                // 协调布局的 Behavior:布局里写别名,这里换成真实类再实例化
+                val fqcn = AttributeConstants.LAYOUT_BEHAVIOR[text] ?: text
+                val lp = view.layoutParams
+                if (lp is androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams) {
+                    try {
+                        val cls = Class.forName(fqcn)
+                        val ctor = cls.getConstructor(Context::class.java, android.util.AttributeSet::class.java)
+                        lp.behavior = ctor.newInstance(context, null) as
+                            androidx.coordinatorlayout.widget.CoordinatorLayout.Behavior<*>
+                        view.layoutParams = lp
+                        return true
+                    } catch (e: Throwable) {
+                        warn("layout_behavior 设置失败: $text (${e.message})")
+                        return false
+                    }
+                }
+                return false
+            }
             "visibility" -> {
                 // 同时接受名字与数字常量:解析器把 .aly 里的 2 读成 Double(2.0),
                 // 所以这里按数值比较,不能只看字符串 "2"。

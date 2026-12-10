@@ -113,6 +113,23 @@ object WidgetPalette {
         }
     }
 
+    /**
+     * 诊断用:返回候选里**当前不可用**的类名。
+     *
+     * 面板只列可用控件是刻意的(不可用的点不出来),但用户看不到
+     * "为什么少了几个"。把缺失项暴露出来,界面就能给出可读的提示。
+     */
+    fun unavailableWidgets(
+        resolver: WidgetClassResolver,
+        includeThirdParty: Boolean = true
+    ): List<Widget> = CANDIDATES.filter { w ->
+        if (!includeThirdParty && isThirdPartyOnly(w.className)) {
+            false
+        } else {
+            !resolver.isAvailable(w.className)
+        }
+    }
+
     /** 按分组聚拢,便于面板分层展示。 */
     fun grouped(widgets: List<Widget>): Map<String, List<Widget>> =
         widgets.groupBy { it.group }

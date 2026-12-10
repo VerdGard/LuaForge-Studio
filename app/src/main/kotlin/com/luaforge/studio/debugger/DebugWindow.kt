@@ -2,8 +2,9 @@ package com.luaforge.studio.debugger
 
 import android.app.Activity
 import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.view.View
-import androidx.appcompat.widget.PopupMenu
 import com.luaforge.studio.utils.LogCatcher
 import java.util.ArrayDeque
 
@@ -129,30 +130,73 @@ class DebugWindow(private val context: Context) {
     /**
      * 弹出功能菜单。
      *
-     * 原实现用 PopupMenu + 两个菜单项。这里保持一致,但把"查看输出"改成
-     * MaterialAlertDialog 列表 —— 原实现依赖 AlertDialog.getListView() 这个
-     * 已废弃的 API,而且列表项的 Spannable 样式在 Kotlin 里没必要复刻。
+     * ## 为什么不用 PopupMenu
+     *
+     * 浮窗挂在**运行界面**的 DecorView 上,而运行界面(LuaActivity)没有在
+     * manifest 里指定主题,用的是系统默认 `Theme.DeviceDefault.Light.DarkActionBar`
+     * —— 它不含 AppCompat 属性。`androidx.appcompat.widget.PopupMenu.show()`
+     * 会去 inflate `abc_popup_menu_item_layout`,该布局引用 `?attr/actionBarSize`
+     * 一类的 AppCompat 属性,在系统默认主题下解析失败,抛:
+     *
+     *     InflateException: Failed to resolve attribute at index 1
+     *     TypedArray.getLayoutDimension → MarginLayoutParams.<init>
+     *
+     * 换句话说,只要在运行界面里用 AppCompat 的弹出菜单就会崩,
+     * 与本项目是否正常无关 —— 这是主题不匹配的必然结果。
+     *
+     * 这里改用自绘的 PopupWindow:纯代码构建、不加载任何 XML 布局、
+     * 不依赖主题属性,所以在任何主题下都能用。
      */
     private fun showMenu(anchor: View) {
         val activity = host ?: return
-        val popup = PopupMenu(context, anchor)
-        popup.menu.add(0, MENU_PRINTS, 0, "Show prints")
-        popup.menu.add(0, MENU_CLEAR, 1, "Clear")
-        popup.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                MENU_PRINTS -> {
-                    showOutputDialog(activity)
-                    true
-                }
-                MENU_CLEAR -> {
-                    clear()
-                    true
-                }
-                else -> false
+
+        val container = android.widget.LinearLayout(context).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setBackgroundColor(Color.WHITE)
+            setPadding(0, dp(4), 0, dp(4))
+            // 圆角 + 描边,视觉上接近原菜单
+            background = GradientDrawable().apply {
+                cornerRadius = dp(8).toFloat()
+                setColor(Color.WHITE)
+                setStroke(dp(1), 0x22000000)
             }
+            elevation = dp(4).toFloat()
         }
-        popup.show()
+
+        val popup = android.widget.PopupWindow(
+            container,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            true
+        ).apply {
+            isOutsideTouchable = true
+            // 不设 backgroundDrawable 时,点击外部无法关闭
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        }
+
+        fun addItem(label: String, action: () -> Unit) {
+            val item = android.widget.TextView(context).apply {
+                text = label
+                setTextColor(0xFF202124.toInt())
+                textSize = 14f
+                setPadding(dp(20), dp(12), dp(20), dp(12))
+                isClickable = true
+                setOnClickListener {
+                    popup.dismiss()
+                    action()
+                }
+            }
+            container.addView(item)
+        }
+
+        addItem("Show prints") { showOutputDialog(activity) }
+        addItem("Clear") { clear() }
+
+        // 贴在浮球下方;空间不足时向上弹
+        popup.showAsDropDown(anchor, 0, dp(4))
     }
+
+    private fun dp(v: Int): Int = (v * context.resources.displayMetrics.density).toInt()
 
     /** 展示输出列表。 */
     private fun showOutputDialog(activity: Activity) {

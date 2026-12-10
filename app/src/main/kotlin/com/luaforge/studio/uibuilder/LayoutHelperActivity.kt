@@ -94,26 +94,67 @@ class LayoutHelperActivity : ComponentActivity() {
         }
         session.attachViews(rendered.root, rendered.nodeViews, rendered.namedViews)
         screen.setRenderedLayout(rendered.root)
-        installTapHandler(rendered.root)
+        installTapHandlers(rendered.root)
     }
 
     /**
-     * 在根 View 上装一个命中测试监听。
+     * 给渲染出的每个 View 装上"按下高亮 / 抬起选中"的监听。
      *
-     * 不给每个子 View 单独装监听:那样重建后要全部重装,且会和用户布局里
-     * 自带的 `onClick` 冲突。这里用"拦截但不消费"的方式,只负责选中。
+     * ## 为什么给每个 View 都装,而不是只在根上装一个
+     *
+     * 触摸事件从最深处的子 View 开始派发,子 View 一旦消费(滚动、
+     * 它自己的 onClick),根就收不到了。只在根上装监听的话,点在按钮、
+     * 输入框这类会消费事件的控件上就选不中 —— 这正是"无法操作布局"的表现。
+     *
+     * 原 Lua 实现也是给每个 View 单独 `setOnTouchListener` 的。
+     *
+     * ## 与原实现一致的语义
+     *
+     * - ACTION_DOWN:高亮该控件;
+     * - ACTION_UP:若位移很小视为点击 → 选中并弹菜单(原版用
+     *   `(rx-lastX)^2 < 100` 判定,这里用同样的阈值思路);
+     * - 返回 true 消费事件,避免触发用户布局自身的 onClick ——
+     *   在预览界面里点一下按钮不应该真的执行它的逻辑。
      */
-    private fun installTapHandler(root: View) {
-        root.setOnTouchListener { _, event ->
-            if (event.actionMasked == MotionEvent.ACTION_UP) {
-                val node = editor.findNodeAt(root, event.x, event.y)
-                if (node != null) {
-                    editor.select(node)
-                    showNodeMenu(node)
+    private fun installTapHandlers(root: View) {
+        walkViews(root) { view ->
+            val node = session.nodeViewsReverse(view) ?: return@walkViews
+            view.setOnTouchListener(object : View.OnTouchListener {
+                private var downRawX = 0f
+                private var downRawY = 0f
+
+                override fun onTouch(v: View, event: MotionEvent): Boolean {
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            downRawX = event.rawX
+                            downRawY = event.rawY
+                            editor.select(node)
+                            return true
+                        }
+                        MotionEvent.ACTION_UP -> {
+                            val dx = event.rawX - downRawX
+                            val dy = event.rawY - downRawY
+                            // 位移平方和 < 100 视为点击(原版同判据)
+                            if (dx * dx + dy * dy < 100f) {
+                                editor.select(node)
+                                showNodeMenu(node)
+                            }
+                            return true
+                        }
+                    }
+                    return false
                 }
+            })
+        }
+    }
+
+    /** 深度遍历所有子 View。 */
+    private fun walkViews(view: View, action: (View) -> Unit) {
+        action(view)
+        if (view is android.view.ViewGroup) {
+            for (i in 0 until view.childCount) {
+                walkViews(view.getChildAt(i), action)
             }
-            // 不消费事件:用户布局自己的点击/滚动逻辑仍然生效
-            false
         }
     }
 

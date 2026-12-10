@@ -63,15 +63,30 @@ class LayoutEditor(
         return hitTest(rootView, x, y)
     }
 
+    /**
+     * 命中测试:找出坐标 (x, y) 处最深的那一层控件。
+     *
+     * 用 [View.getHitRect] 判断,而不是自己算 `x - child.left` ——
+     * 后者漏掉了 translation / rotation 与父容器的滚动偏移,在滚动过的容器里
+     * 会选错控件。getHitRect 给出的是"该 View 在**父坐标系**里占据的矩形",
+     * 只需要把点击点换算到父坐标系即可,语义清晰也不易错。
+     *
+     * 递归顺序是"后加的先测",与绘制顺序一致:叠在上面的控件优先命中。
+     */
     private fun hitTest(view: View, x: Float, y: Float): LayoutNode? {
         if (view.visibility != View.VISIBLE) return null
-        // 先递归子节点(最深优先,符合"点小的选小的"直觉)
+
         if (view is ViewGroup) {
+            val rect = android.graphics.Rect()
+            // child 在父坐标系中的位置
             for (i in view.childCount - 1 downTo 0) {
                 val child = view.getChildAt(i)
-                val cx = x - child.left + view.scrollX
-                val cy = y - child.top + view.scrollY
-                if (cx >= 0 && cy >= 0 && cx < child.width && cy < child.height) {
+                child.getHitRect(rect)
+                // 传入的 x/y 是相对 view(父)的,rect 也是父坐标系 —— 直接比较
+                if (rect.contains(x.toInt(), y.toInt())) {
+                    // 递归到子 View 时,把坐标换算成相对子 View 的
+                    val cx = x - rect.left + child.scrollX
+                    val cy = y - rect.top + child.scrollY
                     hitTest(child, cx, cy)?.let { return it }
                 }
             }
