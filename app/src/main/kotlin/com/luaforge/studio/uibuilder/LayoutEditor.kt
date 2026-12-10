@@ -142,10 +142,16 @@ class LayoutEditor(
      * 取不到时退回一个醒目但不刺眼的蓝,保证高亮始终可见。
      */
     private fun accentColor(): Int {
-        val tv = android.util.TypedValue()
-        val resolved = context.theme.resolveAttribute(
-            com.google.android.material.R.attr.colorPrimary, tv, true
+        // 按**名字**查属性 id,而不是直接引用某个库的 R.attr.colorPrimary:
+        // 该属性在 appcompat / material / 应用自身的 R 类里都可能存在,
+        // 写死某一个在依赖变动后会编译失败(实际踩过)。
+        val attrId = context.resources.getIdentifier(
+            "colorPrimary", "attr", context.packageName
         )
+        if (attrId == 0) return 0xFF3F51B5.toInt()
+
+        val tv = android.util.TypedValue()
+        val resolved = context.theme.resolveAttribute(attrId, tv, true)
         if (!resolved) return 0xFF3F51B5.toInt()
         if (tv.type >= android.util.TypedValue.TYPE_FIRST_COLOR_INT &&
             tv.type <= android.util.TypedValue.TYPE_LAST_COLOR_INT

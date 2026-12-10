@@ -69,7 +69,11 @@ class LayoutHelperActivity : AppCompatActivity() {
         editor = LayoutEditor(this, session)
 
         setContentView(screen.contentView())
-        screen.toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material)
+        // 让内容避开状态栏/导航栏 —— 与原 Lua 版的 applyEdgeToEdgePreference 对应
+        LayoutHelperScreen.applyEdgeToEdge(screen.contentView())
+        // 返回箭头用代码画,不引用 appcompat 的内部 drawable
+        // (abc_ic_ab_back_material 属于库内部资源,依赖升级可能消失)。
+        screen.toolbar.navigationIcon = makeBackArrow()
         screen.toolbar.setNavigationOnClickListener { finish() }
         setupToolbarActions()
 
@@ -238,6 +242,51 @@ class LayoutHelperActivity : AppCompatActivity() {
         toast(e.message ?: "布局解析失败")
         finish()
     }
+
+    /**
+     * 生成一个简单的返回箭头图标。
+     *
+     * 用矢量路径而不是位图:任何密度下都清晰,也不必新增资源文件。
+     * 不引用 appcompat 的 `abc_ic_ab_back_material` —— 那是库内部资源,
+     * 依赖升级可能消失。
+     */
+    private fun makeBackArrow(): android.graphics.drawable.Drawable {
+        val size = dp(24f).toInt()
+        val path = android.graphics.Path().apply {
+            moveTo(dp(15f), dp(4f))
+            lineTo(dp(7f), dp(12f))
+            lineTo(dp(15f), dp(20f))
+        }
+        val stroke = android.graphics.Paint().apply {
+            isAntiAlias = true
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = dp(2f)
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            strokeJoin = android.graphics.Paint.Join.ROUND
+            color = 0xFF333333.toInt()
+        }
+        return object : android.graphics.drawable.Drawable() {
+            override fun draw(canvas: android.graphics.Canvas) {
+                canvas.save()
+                canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
+                canvas.drawPath(path, stroke)
+                canvas.restore()
+            }
+
+            override fun setAlpha(alpha: Int) {
+                stroke.alpha = alpha
+            }
+
+            override fun setColorFilter(cf: android.graphics.ColorFilter?) {
+                stroke.colorFilter = cf
+            }
+
+            @Suppress("OVERRIDE_DEPRECATION")
+            override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+        }.apply { setBounds(0, 0, size, size) }
+    }
+
+    private fun dp(v: Float): Float = v * resources.displayMetrics.density
 
     private fun toast(msg: String) {
         android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show()

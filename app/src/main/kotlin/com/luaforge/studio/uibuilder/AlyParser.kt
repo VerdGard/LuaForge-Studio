@@ -124,7 +124,7 @@ object AlyParser {
         val c = p.peek()
         return when {
             c == '"' || c == '\'' -> p.readQuotedString()
-            c == '[' && isLongBracketStart() -> p.readLongString()
+            c == '[' && p.isLongBracketStart() -> p.readLongString()
             c == '-' || c.isDigit() -> p.readNumber()
             c == '{' -> {
                 p.consume('{')
