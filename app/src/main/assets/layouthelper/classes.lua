@@ -134,8 +134,22 @@ local classNames = {
   "com.luaforge.studio.ui.components.MarkdownView"
 }
 
+-- 逐个绑定,**单个失败不能中断整体**。
+--
+-- 旧实现直接 importClass(v):只要有一个类在当前 APK 里不存在
+-- (依赖升级删了某个控件、或类被 R8 裁剪),整个 classes.lua 就在那一行
+-- 报错中断 —— 后面所有控件都注册不上,布局助手直接起不来。
+-- 这正是"已删除的控件或不支持的控件"的崩溃机制。
+--
+-- 现在改为 pcall 包裹并汇总缺失项:能用的照常注册,缺失的记录到
+-- _G.__lfMissingClasses 供诊断(布局助手的错误日志会写出来)。
+_G.__lfMissingClasses = {}
 for _, v in ipairs(classNames) do
-  importClass(v)
+  local ok, err = pcall(importClass, v)
+  if not ok then
+    table.insert(_G.__lfMissingClasses, v)
+    print("[classes] 控件类不可用,已跳过: " .. tostring(v) .. " (" .. tostring(err) .. ")")
+  end
 end
 
 -- 别名:布局里写 WebView 时指向运行时的 LuaWebView。

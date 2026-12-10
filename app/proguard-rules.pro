@@ -175,6 +175,21 @@
 -keep class com.luaforge.studio.compose.** { *; }
 -dontwarn com.luaforge.studio.compose.**
 
+# 布局助手(`assets/layouthelper/classes.lua`)用 luajava.bindClass 按**字符串**
+# 类名绑定 IDE 自带控件(如 com.luaforge.studio.ui.components.MarkdownView)。
+# R8 看不到这层引用,会把类名混淆成 a.b.c —— 运行时 Class.forName 找不到,
+# 布局助手启动即报 "Class not found: com.luaforge.studio.ui.components.MarkdownView"。
+#
+# 只保 app 模块里"会被 Lua 按名字查找"的这些包:
+#   ui.components  预览控件(MarkdownView)
+#   widget         MaterialTextField 等自有控件
+# 不用 `-keep class com.luaforge.studio.**` 一揽子保住 —— 那会让整个 IDE
+# 的类名与成员全部保留,APK 明显变大,而绝大多数类并不需要反射访问。
+-keep class com.luaforge.studio.ui.components.** { *; }
+-keep class com.luaforge.studio.widget.** { *; }
+-dontwarn com.luaforge.studio.ui.components.**
+-dontwarn com.luaforge.studio.widget.**
+
 
 # ---------------------------------------------------------------------------
 # 构建期的 Java 编译 / DEX 生成器
