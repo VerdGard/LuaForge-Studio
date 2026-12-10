@@ -398,17 +398,25 @@ ids.title.setText("也改过了")
 `loadlayout.lua` 往 `package.searchers` 注入了 `alyloader`,识别 `\27Lua` 预编译签名,
 否则按 `return <内容>` 当表达式加载。所以 `require "page1"` 能直接拿到布局表。
 
-#### 两套实现
+#### 项目代码只用运行时那一份
 
-| 文件 | 用途 | 差异 |
-|---|---|---|
-| `core/src/main/resources/lua/loadlayout.lua` | **运行时**(项目实际使用,1226 行) | 基准实现 |
-| `app/src/main/assets/layouthelper/loadlayout2.lua` | 布局助手(1265 行) | 额外支持三方控件白名单(`_G.THIRD_PARTY_WIDGET_SUPPORT`)、布局助手的拖拽选中态等 |
+| 位置 | 用途 |
+|---|---|
+| `core/src/main/resources/lua/loadlayout.lua` | **运行时**(项目实际使用) —— 写项目代码以它为准 |
 
-两者对 `pages` / `pagesWithTitle` / 事件字符串 / `id` 的语义**完全一致**,
-写项目代码以运行时那份为准。
+布局预览(`.aly` 预览)自 1.7.1 起改为 **Kotlin 实现**,不再使用 Lua:
+`app/src/main/kotlin/com/luaforge/studio/uibuilder/` 下的
+`AlyParser`(解析 `.aly`)→ `LayoutRenderer`(渲染成 View)→ `WidgetClassResolver`
+(控件按需解析)。旧的 `assets/layouthelper/*.lua` 已不被调用。
 
-语法一致;写项目代码以运行时那份为准。
+这不是纯语言替换,解决了两个真实问题:
+- **控件清单不会随依赖更新** —— 旧 `classes.lua` 手写 123 个类名,依赖升级
+  删掉或改了某个控件后,`importClass` 会在那一行抛错,导致**整个脚本中断**,
+  后面所有控件都注册不上,布局助手直接起不来。新实现按需解析,缺一个只影响
+  那一个。
+- **R8 会混淆按字符串引用的类** —— 旧实现用 `luajava.bindClass` 按类名字符串
+  绑定,混淆后 `Class.forName` 找不到(`Class not found: ...MarkdownView`)。
+  已给此类类补 keep 规则。
 
 #### 内置控件
 
@@ -1407,8 +1415,11 @@ MCP 只允许访问这些根:
   (`initLua` 1397-1500、回调 214-944、`initENV` 1575-1610、`sendError` 1861-1880)、
   `app/src/main/jni/lua/lua.h`(版本宏/签名)、`core/src/main/java/com/luajava/LuaState.java`
 - 语言扩展:`app/src/main/jni/lua/llex.h`、`llex.c`、`lparser.c`
-- Lua 库:`core/src/main/resources/lua/{import,loadlayout,loadmenu,loadbitmap,Colors,memory}.lua`、
-  `app/src/main/assets/layouthelper/loadlayout2.lua`
+- Lua 库:`core/src/main/resources/lua/{import,loadlayout,loadmenu,loadbitmap,Colors,memory}.lua`
+- 布局预览(Kotlin):`app/src/main/kotlin/com/luaforge/studio/uibuilder/`
+  (`AlyParser` / `LayoutRenderer` / `WidgetClassResolver` / `WidgetPalette`)
+- 调试浮窗:`app/src/main/kotlin/com/luaforge/studio/debugger/`
+  (`DebuggerHost` / `DebugWindow` / `DebugFloatingView`)
 - Java 桥接:`app/src/main/jni/luajava/luajava.c`(void 返回 self、`ljlib` 函数表、共享元表)、
   `core/src/main/java/com/luajava/LuaJavaAPI.java`(setter/getter 解析、`javaOverride`)
 - 内置控件:`core/src/main/kotlin/com/luaforge/studio/widget/BuiltinWidgets.kt`、

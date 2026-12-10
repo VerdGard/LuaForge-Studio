@@ -205,6 +205,34 @@
 - **密钥拆分**:`SettingsCipher` 的种子由单个常量拆成三段、乱序拼接并叠一层置换。
   不改变"客户端密钥必然可提取"这个事实,只抬高静态扫出完整种子的门槛
 
+### 布局助手与调试助手改为 Kotlin
+
+两个 IDE 内部工具原本完全由 Lua 脚本驱动，现在改为原生 Kotlin 实现。
+
+- **布局预览**：`assets/layouthelper/*.lua`（约 2500 行）→
+  `uibuilder` 包（`AlyParser` / `LayoutRenderer` / `WidgetClassResolver` / `WidgetPalette`）
+  - 打开预览不再需要启动 Lua VM、编译并执行数千行脚本
+  - 改一个属性只重设该属性，不再整棵 View 树重建（原实现每改一处都全量重建，
+    是预览卡顿的直接原因）
+  - **控件清单改为运行时发现**：旧 `classes.lua` 手写 123 个类名，
+    依赖升级删掉或改了某个控件后，`importClass` 会在那一行抛错，
+    导致整个脚本中断、后续控件全部注册不上，助手直接打不开。
+    新实现按需解析，缺一个只影响那一个
+- **调试浮窗**：`assets/debugger.lua`（413 行）→
+  `debugger` 包（`DebuggerHost` / `DebugWindow` / `DebugFloatingView`）
+  - 界面、拖动、菜单、缓冲全部在 Kotlin；Lua 侧只留最小桥接，
+    负责接管 `print` / `onError`（只有 Lua 能做这件事）
+  - 缓冲改用 `ArrayDeque`：原实现用 `table.remove(t, 1)` 逐条搬移，
+    高频输出下是 O(n)
+- **修掉两处导致助手打不开的问题**
+  - `Class not found: com.luaforge.studio.ui.components.MarkdownView`：
+    R8 会混淆按字符串引用的类，已补 keep 规则（只保 `ui.components` 与 `widget`）
+  - `classes.lua` 缺少容错：已改为逐个 `pcall` 绑定，缺失项收进
+    `_G.__lfMissingClasses` 供诊断
+
+> 旧 Lua 脚本暂时保留在 `assets/` 内：新实现在真机上的渲染效果尚未充分验证，
+> 留着它们才有退回的余地。确认稳定后再删。
+
 ### 路径规范化
 
 所有运行期产物统一收进 `LuaForge-Studio/logs/`:
