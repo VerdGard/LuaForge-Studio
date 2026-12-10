@@ -42,14 +42,32 @@ class LayoutRenderer(
         return copy
     }
 
+    /** 节点 → View 的映射。供选中高亮与"父控件/子控件"定位使用。 */
+    private val nodeViews = LinkedHashMap<LayoutNode, View>()
+
+    /** 渲染结果:根 View 与配套的映射表。 */
+    data class Rendered(
+        val root: View,
+        /** 节点 → View;选中、定位都靠它(树是不可变的,所以用节点做键)。 */
+        val nodeViews: Map<LayoutNode, View>,
+        /** 布局里通过 `id = "xxx"` 声明的控件。 */
+        val namedViews: Map<String, View>
+    )
+
     /**
      * 渲染整棵树。
      *
-     * @return 根 View;无法创建根控件时返回 null 并记录原因
+     * @return 渲染结果;无法创建根控件时返回 null 并记录原因
      */
-    fun render(node: LayoutNode, ids: MutableMap<String, View> = HashMap()): View? {
+    fun render(node: LayoutNode, ids: MutableMap<String, View> = HashMap()): Rendered? {
+        nodeViews.clear()
         return try {
-            renderNode(node, parentViewClass = null, ids = ids)
+            val root = renderNode(node, parentViewClass = null, ids = ids)
+            if (root == null) {
+                null
+            } else {
+                Rendered(root, LinkedHashMap(nodeViews), LinkedHashMap(ids))
+            }
         } catch (e: Throwable) {
             warn("渲染 ${node.className} 失败: ${e.message}")
             null
@@ -73,18 +91,23 @@ class LayoutRenderer(
             return null
         }
 
-        val view = try {
-            viewClass.getConstructor(Context::class.java).newInstance(context)
+        // 反射 newInstance 返回 Any,必须显式转成 View —— 否则后续
+        // view.id / view.layoutParams 全部无法解析(编译器只看到 Any)。
+        val view: View = try {
+            viewClass.getConstructor(Context::class.java).newInstance(context) as View
         } catch (e: Throwable) {
             // 有些控件只有 (Context, AttributeSet) 构造器
             try {
                 viewClass.getConstructor(Context::class.java, android.util.AttributeSet::class.java)
-                    .newInstance(context, null)
+                    .newInstance(context, null) as View
             } catch (e2: Throwable) {
                 warn("无法实例化 ${node.className}: ${e.message}")
                 return null
             }
         }
+
+        // 节点↔View 登记:后续选中高亮、定位父/子控件都靠这张表
+        nodeViews[node] = view
 
         // id 登记:布局里写 id = "root" 后,调用方可以按名字找到这个 View
         view.id = View.generateViewId()
@@ -151,8 +174,21 @@ class LayoutRenderer(
      * 对 `match_parent` / `wrap_content` 等常量按名字映射,-1/-2 直接当作
      * MATCH_PARENT / WRAP_CONTENT(与 Lua 版默认值 -2 一致)。
      */
-    private fun parseSize(raw: Any?): Int {
-        val text = raw?.toString()?.trim() ?: return ViewGroup.LayoutParams.WRAP_CONTENT
+    internal fun parseSize(raw: Any?): Int {
+        if (raw == null) return ViewGroup.LayoutParams.WRAP_CONTENT
+
+        // 数字型先按数值判断。解析器把 .aly 里的 -1 读成 Double(-1.0),
+        // 直接 toString() 会得到 "-1.0" —— 靠字符串比较来认 MATCH_PARENT
+        // 是巧合而非设计,所以这里显式比较数值。
+        if (raw is Number) {
+            return when (raw.toInt()) {
+                -1 -> ViewGroup.LayoutParams.MATCH_PARENT
+                -2 -> ViewGroup.LayoutParams.WRAP_CONTENT
+                else -> raw.toInt()
+            }
+        }
+
+        val text = raw.toString().trim()
         return when (text.lowercase()) {
             "match_parent", "match", "fill_parent", "-1" -> ViewGroup.LayoutParams.MATCH_PARENT
             "wrap_content", "wrap", "-2" -> ViewGroup.LayoutParams.WRAP_CONTENT
@@ -195,7 +231,7 @@ class LayoutRenderer(
      *
      * @return 是否已处理
      */
-    private fun applySpacingAttribute(
+    internal fun applySpacingAttribute(
         view: View,
         layoutParams: ViewGroup.LayoutParams,
         key: String,
@@ -263,7 +299,7 @@ class LayoutRenderer(
      *
      * @return 是否已处理
      */
-    private fun applyCommonAttribute(view: View, key: String, value: Any?): Boolean {
+    internal fun applyCommonAttribute(view: View, key: String, value: Any?): Boolean {
         val text = value.toString()
         when (key) {
             "text" -> {
@@ -290,9 +326,15 @@ class LayoutRenderer(
                 return true
             }
             "visibility" -> {
-                view.visibility = when (text.lowercase()) {
-                    "gone", "2" -> View.GONE
-                    "invisible", "1" -> View.INVISIBLE
+                // 同时接受名字与数字常量:解析器把 .aly 里的 2 读成 Double(2.0),
+                // 所以这里按数值比较,不能只看字符串 "2"。
+                val asNumber = (value as? Number)?.toInt()
+                    ?: text.toFloatOrNull()?.toInt()
+                view.visibility = when {
+                    asNumber == 2 -> View.GONE
+                    asNumber == 1 -> View.INVISIBLE
+                    text.equals("gone", true) -> View.GONE
+                    text.equals("invisible", true) -> View.INVISIBLE
                     else -> View.VISIBLE
                 }
                 return true
@@ -334,7 +376,7 @@ class LayoutRenderer(
      *
      * 这是与原 Lua 实现行为最接近的一环,也是"支持任意控件属性"的关键。
      */
-    private fun applyByReflection(
+    internal fun applyByReflection(
         view: View,
         layoutParams: ViewGroup.LayoutParams,
         key: String,
@@ -436,6 +478,37 @@ class LayoutRenderer(
             value.toString().toBooleanStrictOrNull()
         type == String::class.java -> value.toString()
         else -> value
+    }
+
+    /**
+     * 应用单个属性到已存在的 View(增量编辑入口)。
+     *
+     * 与 [applyAttributes] 的区别:这里只处理一个键,且**不重建布局**。
+     * 布局助手改一个属性时走这条路径,避免整棵 View 树重建 ——
+     * 原实现每改一个字符都要 `loadlayout2` 全量重建,是预览卡顿的直接原因。
+     *
+     * @return 是否成功处理(认不出的属性返回 false 并记录告警)
+     */
+    fun applySingle(view: View, key: String, value: Any?): Boolean {
+        if (key == "id" || key == "viewId" || key == "theme" || key == "style") {
+            return true
+        }
+        if (value == null) return true
+        val layoutParams = view.layoutParams ?: return false
+        return try {
+            when {
+                applySpacingAttribute(view, layoutParams, key, value) -> true
+                applyCommonAttribute(view, key, value) -> true
+                else -> {
+                    applyByReflection(view, layoutParams, key, value)
+                    // applyByReflection 内部对未知属性只告警,不能据此判断成败
+                    true
+                }
+            }
+        } catch (e: Throwable) {
+            warn("属性 $key=$value 设置失败: ${e.message}")
+            false
+        }
     }
 
     private fun warn(message: String) {

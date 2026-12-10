@@ -177,6 +177,26 @@ class AlyParserTest {
     }
 
     @Test
+    fun `解析长括号字符串`() {
+        val node = AlyParser.parse("""{ TextView, text = [[原样 "内容"]] }""")
+        assertEquals("""原样 "内容"""", node.attributes["text"])
+    }
+
+    @Test
+    fun `解析带等号的长括号`() {
+        // AlyWriter 用 [==[ ]==] 包裹含引号或换行的内容,解析端必须能读回,
+        // 否则"写出去再读回来"会失败(这个缺陷实际发生过一次)。
+        val node = AlyParser.parse("""{ TextView, text = [==[他说"你好"]==] }""")
+        assertEquals("""他说"你好"""", node.attributes["text"])
+    }
+
+    @Test
+    fun `带等号的长括号可含换行`() {
+        val node = AlyParser.parse("{ TextView, text = [==[第一行\n第二行]==] }")
+        assertEquals("第一行\n第二行", node.attributes["text"])
+    }
+
+    @Test
     fun `describe 给出可读摘要`() {
         val node = AlyParser.parse("""{ LinearLayout, orientation = "vertical", { TextView } }""")
         val d = node.describe()

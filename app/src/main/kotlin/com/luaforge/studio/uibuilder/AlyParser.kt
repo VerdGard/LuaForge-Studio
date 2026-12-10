@@ -124,7 +124,7 @@ object AlyParser {
         val c = p.peek()
         return when {
             c == '"' || c == '\'' -> p.readQuotedString()
-            c == '[' && p.peekAt(1) == '[' -> p.readLongString()
+            c == '[' && isLongBracketStart() -> p.readLongString()
             c == '-' || c.isDigit() -> p.readNumber()
             c == '{' -> {
                 p.consume('{')
@@ -236,13 +236,41 @@ object AlyParser {
             throw ParseException("字符串没有闭合", line)
         }
 
+        /**
+         * 判断当前位置是否是长括号字符串的开头。
+         *
+         * Lua 的长括号可以有任意个等号:`[[x]]`、`[==[x]==]`…。
+         * [AlyWriter] 用 `[==[ ]==]` 包裹含引号或换行的内容,所以解析端
+         * 必须支持带等号的写法 —— 否则"写出去再读回来"会失败。
+         */
+        fun isLongBracketStart(): Boolean {
+            if (peek() != '[') return false
+            var i = 1
+            while (peekAt(i) == '=') i++
+            return peekAt(i) == '['
+        }
+
+        /**
+         * 读长括号字符串,支持 `[[...]]` 与 `[==[...]==]`。
+         */
         fun readLongString(): String {
-            pos += 2   // 跳过 [[
-            val end = text.indexOf("]]", pos)
+            // 先数等号个数,据此确定结束标记
+            var eq = 0
+            var i = 1
+            while (peekAt(i) == '=') {
+                eq++
+                i++
+            }
+            // i 此时指向第二个 '['
+            val contentStart = pos + i + 1
+            val close = "]" + "=".repeat(eq) + "]"
+
+            val end = text.indexOf(close, contentStart)
             if (end < 0) throw ParseException("长字符串没有闭合", line)
-            val s = text.substring(pos, end)
+
+            val s = text.substring(contentStart, end)
             line += s.count { it == '\n' }
-            pos = end + 2
+            pos = end + close.length
             return s
         }
 
