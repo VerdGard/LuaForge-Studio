@@ -5,7 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.MotionEvent
 import android.view.View
-import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.ComponentActivity
 import com.luaforge.studio.utils.LogCatcher
 
 /**
@@ -31,7 +31,7 @@ import com.luaforge.studio.utils.LogCatcher
  * 输入输出刻意不改,因为调用方(`CodeEditScreen`)已经按这个契约实现,
  * 改了要同时动两边,没有收益。
  */
-class LayoutHelperActivity : AppCompatActivity() {
+class LayoutHelperActivity : ComponentActivity() {
 
     private lateinit var screen: LayoutHelperScreen
     private lateinit var session: LayoutSession

@@ -7,6 +7,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ArrayAdapter
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.widget.AppCompatTextView
@@ -14,7 +15,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.MaterialToolbar
-import com.google.android.material.bottomsheet.BottomSheetDialog
 
 /**
  * 布局助手的外壳界面(替代 `main.lua` 里用 Lua 拼的那套 UI)。
@@ -123,43 +123,28 @@ class LayoutHelperScreen(private val context: Context) {
     /**
      * 显示一个简单的列表选择面板。
      *
-     * 对应原来的 `MyBottomSheetDialog` + `ListView`:标题 + 若干可选条目。
-     * 用 BottomSheetDialog 保持一致的下滑手势与视觉。
+     * ## 为什么用 AlertDialog 而不是 BottomSheetDialog
+     *
+     * `BottomSheetDialog` 要求主题继承 `Theme.MaterialComponents`,而本应用的
+     * `AppTheme` 是 `Theme.Material3.Light.NoActionBar`。Material3 虽然属于
+     * 同一体系,但主题链上少一个必要的桥接时,`BottomSheetDialog` 会在构造
+     * 阶段抛 "The style on this component requires your app theme to be
+     * Theme.MaterialComponents"。
+     *
+     * 助手只是要一个选项列表,用 `MaterialAlertDialogBuilder` 已足够,
+     * 且它对主题的要求宽松得多 —— 不值得为一个下拉动画去赌主题链。
      */
-    @SuppressLint("SetTextI18n")
     fun showListSheet(
         title: String,
         items: List<String>,
         onPick: (Int) -> Unit
-    ): BottomSheetDialog {
-        val dialog = BottomSheetDialog(context)
-        val container = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), dp(16), dp(8), dp(16))
-        }
-
-        container.addView(AppCompatTextView(context).apply {
-            text = title
-            textSize = 18f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(12))
-        })
-
-        items.forEachIndexed { index, label ->
-            container.addView(AppCompatTextView(context).apply {
-                text = label
-                textSize = 15f
-                setPadding(dp(20), dp(14), dp(20), dp(14))
-                isClickable = true
-                setOnClickListener {
-                    dialog.dismiss()
-                    onPick(index)
-                }
-            })
-        }
-
-        dialog.setContentView(container)
+    ): androidx.appcompat.app.AlertDialog {
+        val adapter = ArrayAdapter(context, android.R.layout.simple_list_item_1, items)
+        val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+            .setTitle(title)
+            .setAdapter(adapter) { _, which -> onPick(which) }
+            .setNegativeButton("取消", null)
+            .create()
         dialog.show()
         return dialog
     }
