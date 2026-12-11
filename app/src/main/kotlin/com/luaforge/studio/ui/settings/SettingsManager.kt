@@ -129,16 +129,6 @@ private object PreferencesKeys {
      */
     val BUILD_USE_PROJECT_SIGNATURE = booleanPreferencesKey("build_use_project_signature")
 
-    // 【新增】局域网协同开发
-    val COLLAB_ENABLED = booleanPreferencesKey("collab_enabled")
-    val COLLAB_ROLE = stringPreferencesKey("collab_role")
-    val COLLAB_PORT = intPreferencesKey("collab_port")
-    val COLLAB_TOKEN = stringPreferencesKey("collab_token")
-    val COLLAB_REMOTE_HOST = stringPreferencesKey("collab_remote_host")
-    val COLLAB_REMOTE_PORT = intPreferencesKey("collab_remote_port")
-    val COLLAB_SHARED_PROJECT = stringPreferencesKey("collab_shared_project")
-    val COLLAB_LOCAL_PROJECT = stringPreferencesKey("collab_local_project")
-
     // 【新增】自定义签名文件
     val SIGN_ENABLED = booleanPreferencesKey("sign_custom_enabled")
     val SIGN_STORE_PATH = stringPreferencesKey("sign_store_path")
@@ -369,16 +359,6 @@ object SettingsManager {
             emptyMap()
         }
 
-        // 【新增】加载协同设置
-        val collabEnabled = preferences[PreferencesKeys.COLLAB_ENABLED] ?: false
-        val collabRole = preferences[PreferencesKeys.COLLAB_ROLE] ?: "HOST"
-        val collabPort = preferences[PreferencesKeys.COLLAB_PORT] ?: 9188
-        val collabToken = preferences[PreferencesKeys.COLLAB_TOKEN] ?: ""
-        val collabRemoteHost = preferences[PreferencesKeys.COLLAB_REMOTE_HOST] ?: ""
-        val collabRemotePort = preferences[PreferencesKeys.COLLAB_REMOTE_PORT] ?: 9188
-        val collabSharedProject = preferences[PreferencesKeys.COLLAB_SHARED_PROJECT] ?: ""
-        val collabLocalProject = preferences[PreferencesKeys.COLLAB_LOCAL_PROJECT] ?: ""
-
         // 【新增】加载自定义签名文件
         val signCustomEnabled = preferences[PreferencesKeys.SIGN_ENABLED] ?: false
         val signStorePath = preferences[PreferencesKeys.SIGN_STORE_PATH] ?: ""
@@ -432,14 +412,6 @@ object SettingsManager {
                 buildAutoVersion = buildAutoVersion,
                 buildUseProjectSignature = buildUseProjectSignature,               // 【新增】
                 buildTypeByProject = buildTypeByProject,           // 【新增】
-                collabEnabled = collabEnabled,                     // 【新增】
-                collabRole = collabRole,                           // 【新增】
-                collabPort = collabPort,                           // 【新增】
-                collabToken = collabToken,                         // 【新增】
-                collabRemoteHost = collabRemoteHost,               // 【新增】
-                collabRemotePort = collabRemotePort,               // 【新增】
-                collabSharedProject = collabSharedProject,         // 【新增】
-                collabLocalProject = collabLocalProject,           // 【新增】
                 signCustomEnabled = signCustomEnabled,             // 【新增】
                 signStorePath = signStorePath,                     // 【新增】
                 signStorePassword = signStorePassword,             // 【新增】
@@ -525,14 +497,6 @@ object SettingsManager {
                 Gson().toJson(currentSettings.buildTypeByProject)
 
             // 【新增】保存协同设置
-            preferences[PreferencesKeys.COLLAB_ENABLED] = currentSettings.collabEnabled
-            preferences[PreferencesKeys.COLLAB_ROLE] = currentSettings.collabRole
-            preferences[PreferencesKeys.COLLAB_PORT] = currentSettings.collabPort
-            preferences[PreferencesKeys.COLLAB_TOKEN] = currentSettings.collabToken
-            preferences[PreferencesKeys.COLLAB_REMOTE_HOST] = currentSettings.collabRemoteHost
-            preferences[PreferencesKeys.COLLAB_REMOTE_PORT] = currentSettings.collabRemotePort
-            preferences[PreferencesKeys.COLLAB_SHARED_PROJECT] = currentSettings.collabSharedProject
-            preferences[PreferencesKeys.COLLAB_LOCAL_PROJECT] = currentSettings.collabLocalProject
 
             // 【新增】保存自定义签名文件
             preferences[PreferencesKeys.SIGN_ENABLED] = currentSettings.signCustomEnabled
@@ -759,22 +723,6 @@ data class SettingsData(
     val mcpPersistentNotification: Boolean = false,
     /** 是否已申请过电池优化豁免(仅作记录,实际状态以系统为准) */
     val mcpBatteryExempt: Boolean = false,
-    /** 是否启用局域网协同开发 */
-    val collabEnabled: Boolean = false,
-    /** 协同角色:HOST(共享端)/ CLIENT(连接端) */
-    val collabRole: String = "HOST",
-    /** 共享端监听端口 */
-    val collabPort: Int = 9188,
-    /** 协同访问令牌(可空) */
-    val collabToken: String = "",
-    /** 连接端:远端主机 */
-    val collabRemoteHost: String = "",
-    /** 连接端:远端端口 */
-    val collabRemotePort: Int = 9188,
-    /** 共享端:被共享的项目路径 */
-    val collabSharedProject: String = "",
-    /** 连接端:项目同步到本地的目录 */
-    val collabLocalProject: String = "",
     /** 是否使用自定义签名文件(关闭则用内置默认签名) */
     val signCustomEnabled: Boolean = false,
     /** 自定义签名文件(.jks/.keystore)绝对路径 */

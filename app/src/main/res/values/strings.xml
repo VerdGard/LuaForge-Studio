@@ -4,7 +4,6 @@
     <string name="app_name">LuaForge Studio</string>
     <string name="accsibility_service_description">辅助功能</string>
     <string name="open_drawer">打开侧滑</string>
-    <string name="close_drawer">关闭侧滑</string>
     <string name="cancel">取消</string>
     <string name="ok">确定</string>
     <string name="delete">删除</string>
@@ -69,36 +68,15 @@
 
     <!-- 内容描述 (Content Description) -->
     <string name="cd_logo">Logo</string>
-    <string name="cd_back">返回</string>
-    <string name="logs_copied">已复制当前过滤结果</string>
-    <string name="logs_cleared">日志已清空</string>
-    <string name="logs_pause">暂停</string>
-    <string name="logs_resume">继续</string>
-    <string name="logs_jump_latest">跳到最新</string>
-    <string name="logs_filter">过滤</string>
-    <string name="logs_search_hint">搜索正文 / tag</string>
-    <string name="logs_tag_hint">tag</string>
-    <string name="logs_copy">复制</string>
-    <string name="logs_share">分享</string>
-    <string name="logs_clear">清空</string>
-    <string name="logs_expand_stack">展开异常栈</string>
-    <string name="logs_collapse_stack">收起异常栈</string>
-    <string name="logs_empty_title">暂无日志</string>
-    <string name="logs_empty_desc">编辑器运行、构建、MCP 请求的日志会实时出现在这里</string>
-    <string name="logs_share_title">分享日志</string>
-    <string name="logs_title">日志</string>
     <string name="cd_menu">打开菜单</string>
     <string name="cd_add">添加</string>
     <string name="cd_project_folder">项目文件夹</string>
     <string name="cd_project_icon">项目图标</string>
     <string name="cd_pinned">置顶项目</string>
-    <string name="cd_more_options">更多操作</string>
-
     <!-- 关于页面 -->
     <string name="developers_title">开发者</string>
     <string name="developer_avatar_desc">%1$s 的头像</string>
     <string name="licenses_title">Licenses</string>
-    <string name="no_license_info">暂无协议信息</string>
     <string name="loading_doc">加载文档中…</string>
     <string name="error_doc_not_found">文档文件不存在: %s</string>
     <string name="error_check_failed">检查文件失败: %s</string>
@@ -256,8 +234,6 @@
     <string name="welcome_step_previous">上一步</string>
     <string name="welcome_step_next">下一步</string>
     <string name="welcome_start">开始使用</string>
-    <string name="welcome_skip">跳过</string>
-
     <!-- 新建项目页面 -->
     <string name="new_project_title_select_template">选择模板</string>
     <string name="new_project_title_project_info">项目信息</string>
@@ -361,7 +337,6 @@
     <string name="code_editor_format_code">代码对齐</string>
     <string name="code_editor_clear_cache">清理缓存</string>
     <string name="code_editor_auto_wrap">自动换行</string>
-    <string name="code_editor_search_placeholder">搜索…</string>
     <string name="code_editor_replace_placeholder">替换…</string>
     <string name="code_editor_replace">替换</string>
     <string name="code_editor_replace_all">全部</string>
@@ -381,7 +356,6 @@
     <string name="code_editor_bottom_area_content">底部区域内容</string>
     <string name="code_editor_build_success">构建成功</string>
     <string name="code_editor_apk_built">APK 构建成功！</string>
-    <string name="code_editor_apk_path">%s</string>
     <string name="code_editor_install_prompt">是否立即安装此 APK？</string>
     <string name="code_editor_install">安装</string>
     <string name="code_editor_compile_success">编译成功！编译文件: %s</string>
@@ -395,8 +369,6 @@
     <string name="code_editor_install_failed">安装失败: %s</string>
     <string name="code_editor_backup_success">备份成功！保存路径: %s</string>
     <string name="code_editor_backup_failed">备份失败: %s</string>
-    <string name="code_editor_backing_up">正在备份…</string>
-    <string name="code_editor_creating">正在创建…</string>
     <string name="code_editor_file_created">文件创建成功</string>
     <string name="code_editor_file_create_failed">文件创建失败</string>
     <string name="code_editor_folder_created">文件夹创建成功</string>
@@ -408,8 +380,6 @@
     <string name="code_editor_current_file_not_supported">当前文件不支持</string>
     <string name="code_editor_cannot_get_content">无法获取文件内容</string>
     <string name="code_editor_layout_helper_not_installed">布局助手未安装</string>
-    <string name="code_editor_run_env_not_found">无法启动 Lua 运行环境</string>
-    <string name="code_editor_run_permission_denied">权限不足，无法启动运行环境</string>
     <string name="code_editor_run_failed">启动失败: %s</string>
     <string name="code_editor_main_lua_not_found">未找到 main.lua 文件</string>
     <string name="code_editor_run_current_file">运行当前文件</string>
@@ -418,9 +388,6 @@
     <string name="code_editor_more_tabs">更多标签</string>
     <string name="select_copy_format">选择复制格式</string>
     <string name="downloading_dependencies">正在下载依赖</string>
-    <string name="download_progress_file">正在下载: %s</string>
-    <string name="download_progress_count_and_size">%d / %d · %s / %s</string>
-
     <string name="editor_back">返回</string>
     <string name="editor_from_left">从左侧</string>
     <string name="editor_select_file">选择文件开始编辑</string>
@@ -428,7 +395,6 @@
     <string name="editor_build_parse_settings_failed">解析 settings.json 失败: %s</string>
     <string name="editor_build_out_of_memory">内存不足，构建失败</string>
     <string name="editor_backup_dir_create_failed">无法创建备份目录</string>
-    <string name="editor_backup_success">备份成功，保存到: %s</string>
     <string name="editor_install_apk_not_exists">APK文件不存在</string>
     <string name="editor_unknown_path">未知路径</string>
 
@@ -438,14 +404,11 @@
     <string name="analyse_deselect_all">取消全选</string>
     <string name="analyse_copy_selected">复制选中</string>
     <string name="analyse_no_classes_detected">未检测到可导入的 Java 类</string>
-    <string name="analyse_loading">分析中…</string>
     <string name="analyse_analysis_failed">分析失败: %s</string>
     <string name="analyse_please_select_classes">请先选择要导入的类</string>
     <string name="analyse_import_copied">已复制 %d 条导入语句</string>
     <string name="analyse_multiple_ambiguous">存在多个同名类，请逐一选择</string>
     <string name="analyse_more_items">+%d</string>
-    <string name="editor_run_failed">运行失败</string>
-
     <!-- 属性页面 -->
     <string name="attribute_icon_change_hint">点击更换项目图标</string>
     <string name="attribute_app_name">应用名称</string>
@@ -508,20 +471,6 @@
     <string name="unknown">未知</string>
 
     <!-- ApkBuilder 错误 -->
-    <string name="apk_builder_error_extract_core">error: 无法提取核心APK文件</string>
-    <string name="apk_builder_error_modify_manifest">error: 修改AndroidManifest.xml失败</string>
-    <string name="apk_builder_error_add_files">error: 添加项目文件到APK失败</string>
-    <string name="apk_builder_error_sign">error: APK签名失败</string>
-    <string name="apk_builder_error_build_failed">error: 构建失败: %s</string>
-    <string name="apk_builder_error_encrypt_lua_failed">error: 加密Lua文件失败: %s</string>
-    <string name="apk_builder_error_encrypted_file_not_exists">error: 加密后的文件不存在: %s</string>
-    <string name="apk_builder_error_lua_compile_failed">error: Lua文件编译失败: %s</string>
-    <string name="apk_builder_error_aly_compile_failed">error: ALY文件编译失败: %s</string>
-    <string name="apk_builder_error_lua_state_invalid">error: LuaState无效或已关闭</string>
-    <string name="apk_builder_error_project_dir_not_exists">error: 项目目录不存在: %s</string>
-    <string name="apk_builder_error_source_dir_not_exists">error: 源目录不存在: %s</string>
-    <string name="apk_builder_error_zipalign_failed">error: 对齐APK失败</string>
-
     <!-- FileTree - 文件操作菜单 -->
     <string name="filetree_new_file">新建文件</string>
     <string name="filetree_new_folder">新建文件夹</string>
@@ -549,7 +498,6 @@
     <string name="filetree_rename_hint">新名称</string>
 
     <!-- FileTree - Toast 消息 -->
-    <string name="filetree_folder_create_failed">创建失败</string>
     <string name="filetree_rename_success">重命名成功</string>
     <string name="filetree_rename_failed">重命名失败</string>
     <string name="filetree_path_copied">路径已复制</string>
@@ -579,31 +527,7 @@
     <string name="error">错误</string>
 
     <!-- CrashLogListDialog -->
-    <string name="crash_log_title">崩溃日志</string>
-    <string name="crash_log_clear">清除所有日志</string>
-    <string name="crash_log_empty">暂无崩溃日志</string>
-    <string name="crash_log_count">共 %d 个崩溃日志文件</string>
-    <string name="crash_log_time">时间: %s</string>
-    <string name="crash_log_size">大小: %.2f KB</string>
-    <string name="crash_log_view">查看</string>
-    <string name="crash_log_cleared">已清除所有崩溃日志</string>
-    <string name="crash_log_clear_failed">清除失败</string>
-
     <!-- 错误日志(设置页) -->
-    <string name="settings_error_log">错误日志</string>
-    <string name="settings_error_log_enabled">记录错误日志</string>
-    <string name="settings_error_log_enabled_desc">将运行日志与错误写入 luaforge.log,便于排查</string>
-    <string name="settings_error_log_view">查看错误日志</string>
-    <string name="settings_error_log_view_desc">查看最近的 ERROR 级别记录</string>
-    <string name="settings_error_log_export">导出日志文件</string>
-    <string name="settings_error_log_export_desc">通过系统分享导出完整日志文件</string>
-    <string name="settings_error_log_clear">清除日志</string>
-    <string name="settings_error_log_clear_desc">删除当前日志文件内容</string>
-    <string name="settings_error_log_cleared">日志已清除</string>
-    <string name="settings_error_log_empty">暂无错误日志</string>
-    <string name="settings_error_log_dialog_title">错误日志</string>
-    <string name="settings_error_log_export_failed">导出失败</string>
-    <string name="settings_error_log_share_title">分享日志</string>
     <!-- CrashInfoScreen -->
     <string name="crash_info_title">应用崩溃</string>
     <string name="crash_info_copy_crash_log">复制崩溃信息</string>
@@ -611,14 +535,6 @@
     <string name="crash_info_copied">崩溃信息已复制到剪贴板</string>
     
     <!-- 新建项目 - 模板选择相关 -->
-<string name="new_project_version_not_selected_error">请选择一个 AndroLua 版本</string>
-<string name="new_project_version_title">AndroLua 版本</string>
-<string name="new_project_complex_libraries_title">复杂库</string>
-<string name="new_project_jar_libraries_title">Jar 库</string>
-<string name="new_project_simple_libraries_title">Lua 和 so 库</string>
-
-<string name="code_editor_terminal">终端</string>
-
     <!-- MCP 服务 -->
     <string name="settings_mcp">MCP</string>
     <string name="settings_mcp_service">MCP 服务</string>
@@ -642,17 +558,12 @@
     <string name="settings_mcp_persistent_notification_desc">保活期间显示常驻通知,点击通知上的按钮可复制 MCP 地址</string>
     <string name="settings_mcp_battery_exempt">电池优化豁免</string>
     <string name="settings_mcp_battery_exempt_desc">申请加入电池优化白名单,进一步保障后台存活</string>
-    <string name="settings_mcp_battery_exempt_requested">已请求电池优化豁免</string>
     <string name="settings_mcp_battery_exempt_unavailable">当前设备不支持或无需该设置</string>
-    <string name="settings_mcp_battery_exempt_denied">未加入白名单,可稍后在系统设置中手动允许</string>
     <string name="mcp_notification_channel">MCP 服务保活</string>
     <string name="mcp_notification_channel_desc">MCP 服务前台保活通知</string>
     <string name="mcp_notification_title">LuaForge MCP 服务运行中</string>
-    <string name="mcp_notification_text">地址:%1$s(点击按钮可复制)</string>
     <string name="mcp_notification_text_unknown">MCP 服务后台保活中</string>
     <string name="mcp_notification_copy_one">复制 %1$s</string>
-    <string name="mcp_notification_copy">复制地址</string>
-
     <string name="settings_mcp_notification_permission">通知权限</string>
     <string name="settings_mcp_notification_permission_granted">已授予,常驻通知可正常显示</string>
     <string name="settings_mcp_notification_permission_denied">未授予,常驻通知不会显示;点按前往开启</string>
@@ -671,7 +582,6 @@
     <string name="code_editor_build_type_release">Release 版</string>
     <string name="code_editor_build_type_release_desc">关闭调试模式</string>
     <string name="code_editor_build_type_default_desc">按项目属性中的加密与调试设置构建</string>
-    <string name="code_editor_package_mode">打包方式</string>
     <string name="code_editor_package_mode_enc">普通加密</string>
     <string name="code_editor_package_mode_enc_desc">脚本编译加密后作为独立文件保留</string>
     <string name="code_editor_package_mode_dex">封装进 dex</string>
@@ -705,7 +615,6 @@
     <string name="settings_crash_copied">崩溃详情已复制</string>
 
     <string name="settings_build_signing">构建与签名</string>
-    <string name="settings_build_signing_desc">打包架构与 APK 签名配置</string>
     <string name="settings_build_slim">构建精简</string>
     <string name="settings_build_slim_desc">开启后只把项目声明或引用到的类打进 APK,并剔除与内置模板重复的类;依赖 R8 做可达性裁剪,失败时自动回退普通构建</string>
     <string name="settings_build_slim_on">已开启:APK 体积更小,首次构建略慢</string>
@@ -720,61 +629,12 @@
     <string name="settings_sign_key_password">密钥口令</string>
     <string name="settings_sign_incomplete">签名配置不完整,构建时将回退内置签名</string>
 
-    <string name="collab_title">协同开发</string>
-    <string name="collab_role_host">共享端</string>
-    <string name="collab_role_client">连接端</string>
-    <string name="collab_role_select">角色</string>
     <string name="collab_shared_project">共享项目</string>
-    <string name="collab_shared_project_desc">选择要在局域网内共享的项目目录</string>
     <string name="collab_local_project">同步到本地目录</string>
-    <string name="collab_local_project_desc">连接成功后自动把远端项目下载到本地项目库</string>
-    <string name="collab_pick_project">选择项目</string>
-    <string name="collab_pick_dir">选择目录</string>
     <string name="collab_port">监听端口</string>
     <string name="collab_token">访问令牌(可空)</string>
     <string name="collab_remote_host">共享端地址</string>
-    <string name="collab_remote_host_hint">如 192.168.1.10</string>
     <string name="collab_remote_port">共享端端口</string>
-    <string name="collab_start">启动协同</string>
-    <string name="collab_stop">停止协同</string>
-    <string name="collab_running">运行中</string>
-    <string name="collab_stopped">未运行</string>
-    <string name="collab_connect">连接并同步</string>
-    <string name="collab_sync_now">立即同步</string>
-    <string name="collab_rev">当前版本 %1$d</string>
-    <string name="collab_endpoints">共享地址</string>
-    <string name="collab_history">提交历史</string>
-    <string name="collab_snapshot">提交快照</string>
-    <string name="collab_snapshot_desc">把当前项目状态提交为一次 git 快照</string>
-    <string name="collab_snapshot_message">快照信息</string>
-    <string name="collab_rollback">回档</string>
-    <string name="collab_rollback_confirm">确定回档到该提交?当前工作区将被覆盖。</string>
-    <string name="collab_rolled_back">已回档到 %1$s</string>
-    <string name="collab_no_history">暂无提交记录</string>
-    <string name="collab_author">作者</string>
-    <string name="collab_status_title">协同状态</string>
-    <string name="collab_error">错误:%1$s</string>
-    <string name="collab_need_host">请先填写共享端地址</string>
-    <string name="collab_project_out_of_range">只能共享项目库内的项目(项目库根目录下的一级项目文件夹)</string>
-    <string name="collab_syncing_progress">正在下载 %1$d / %2$d</string>
-    <string name="collab_auto_downloading">正在下载项目文件...</string>
-    <string name="collab_auto_download_done">项目已同步到本地:%1$s</string>
-    <string name="collab_shared_root_hint">仅可选择项目库内的项目</string>
-    <string name="collab_need_project">请先选择项目目录</string>
-    <string name="collab_started">协同已启动</string>
-    <string name="collab_start_failed">协同启动失败</string>
-    <string name="collab_changes">待提交变更 %1$d 项</string>
-    <string name="collab_refresh">刷新</string>
-    <string name="collab_snapshot_hint">输入本次快照说明</string>
-
-    <string name="collab_conflicts_title">同步冲突(%1$d)</string>
-    <string name="collab_conflicts_desc">以下文件两端都改过且内容不同。同步已保留本地版本,请选择保留哪一边。</string>
-    <string name="collab_conflict_keep_local">用我的</string>
-    <string name="collab_conflict_keep_remote">用对端</string>
-    <string name="collab_conflict_resolved">已处理:%1$s</string>
-    <string name="collab_conflict_failed">处理失败:%1$s</string>
-    <string name="collab_upload_now">上传本地改动</string>
-    <string name="collab_uploaded">已上传 %1$d 个文件</string>
     <string name="collab_editor_conflicts">有 %1$d 个文件被外部修改,但本地有未保存的编辑</string>
     <string name="collab_editor_keep_mine">保留我的</string>
     <string name="collab_editor_accept_disk">用磁盘版本</string>

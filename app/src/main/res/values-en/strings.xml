@@ -4,7 +4,6 @@
     <string name="app_name">LuaForge Studio</string>
     <string name="accsibility_service_description">Accessibility Service</string>
     <string name="open_drawer">Open drawer</string>
-    <string name="close_drawer">Close drawer</string>
     <string name="cancel">Cancel</string>
     <string name="ok">OK</string>
     <string name="delete">Delete</string>
@@ -69,37 +68,16 @@
 
     <!-- Content Descriptions -->
     <string name="cd_logo">Logo</string>
-    <string name="cd_back">Back</string>
-    <string name="logs_copied">Copied filtered logs</string>
-    <string name="logs_cleared">Logs cleared</string>
-    <string name="logs_pause">Pause</string>
-    <string name="logs_resume">Resume</string>
-    <string name="logs_jump_latest">Jump to latest</string>
-    <string name="logs_filter">Filter</string>
-    <string name="logs_search_hint">Search message / tag</string>
-    <string name="logs_tag_hint">tag</string>
-    <string name="logs_copy">Copy</string>
-    <string name="logs_share">Share</string>
-    <string name="logs_clear">Clear</string>
-    <string name="logs_expand_stack">Show stack trace</string>
-    <string name="logs_collapse_stack">Hide stack trace</string>
-    <string name="logs_empty_title">No logs yet</string>
-    <string name="logs_empty_desc">Editor, build and MCP logs will appear here in real time</string>
-    <string name="logs_share_title">Share logs</string>
-    <string name="logs_title">Logs</string>
     <string name="cd_menu">Open menu</string>
     <string name="cd_add">Add</string>
     <string name="cd_project_folder">Project folder</string>
     <string name="cd_project_icon">Project icon</string>
     <string name="cd_pinned">Pinned project</string>
-    <string name="cd_more_options">More options</string>
-
     <!-- About screen -->
     <!-- 开发者(关于页) -->
     <string name="developers_title">Developers</string>
     <string name="developer_avatar_desc">Avatar of %1$s</string>
     <string name="licenses_title">Licenses</string>
-    <string name="no_license_info">No license info</string>
     <string name="loading_doc">Loading document…</string>
     <string name="error_doc_not_found">Document file not found: %s</string>
     <string name="error_check_failed">Failed to check file: %s</string>
@@ -259,8 +237,6 @@
     <string name="welcome_step_previous">Previous</string>
     <string name="welcome_step_next">Next</string>
     <string name="welcome_start">Get Started</string>
-    <string name="welcome_skip">Skip</string>
-
     <!-- New Project Screen -->
     <string name="new_project_title_select_template">Choose Template</string>
     <string name="new_project_title_project_info">Project Info</string>
@@ -364,7 +340,6 @@
     <string name="code_editor_format_code">Format Code</string>
     <string name="code_editor_clear_cache">Clear Cache</string>
     <string name="code_editor_auto_wrap">Word Wrap</string>
-    <string name="code_editor_search_placeholder">Search…</string>
     <string name="code_editor_replace_placeholder">Replace…</string>
     <string name="code_editor_replace">Replace</string>
     <string name="code_editor_replace_all">All</string>
@@ -384,7 +359,6 @@
     <string name="code_editor_bottom_area_content">Bottom area content</string>
     <string name="code_editor_build_success">Build Successful</string>
     <string name="code_editor_apk_built">APK built successfully!</string>
-    <string name="code_editor_apk_path">%s</string>
     <string name="code_editor_install_prompt">Install this APK now?</string>
     <string name="code_editor_install">Install</string>
     <string name="code_editor_compile_success">Compilation successful! Compiled file: %s</string>
@@ -398,8 +372,6 @@
     <string name="code_editor_install_failed">Installation failed: %s</string>
     <string name="code_editor_backup_success">Backup successful! Saved to: %s</string>
     <string name="code_editor_backup_failed">Backup failed: %s</string>
-    <string name="code_editor_backing_up">Backing up…</string>
-    <string name="code_editor_creating">Creating…</string>
     <string name="code_editor_file_created">File created successfully</string>
     <string name="code_editor_file_create_failed">Failed to create file</string>
     <string name="code_editor_folder_created">Folder created successfully</string>
@@ -411,8 +383,6 @@
     <string name="code_editor_current_file_not_supported">Current file not supported</string>
     <string name="code_editor_cannot_get_content">Cannot get file content</string>
     <string name="code_editor_layout_helper_not_installed">Layout helper not installed</string>
-    <string name="code_editor_run_env_not_found">Unable to start Lua runtime</string>
-    <string name="code_editor_run_permission_denied">Insufficient permissions to start runtime</string>
     <string name="code_editor_run_failed">Start failed: %s</string>
     <string name="code_editor_main_lua_not_found">main.lua not found</string>
     <string name="code_editor_run_current_file">Run current file</string>
@@ -421,9 +391,6 @@
     <string name="code_editor_more_tabs">More Labels</string>
     <string name="select_copy_format">Select Copy Format</string>
     <string name="downloading_dependencies">Downloading dependencies</string>
-    <string name="download_progress_file">Downloading: %s</string>
-    <string name="download_progress_count_and_size">%d / %d · %s / %s</string>
-
     <string name="editor_back">Back</string>
     <string name="editor_from_left">from the</string>
     <string name="editor_select_file">select a file to start editing</string>
@@ -431,7 +398,6 @@
     <string name="editor_build_parse_settings_failed">Failed to parse settings.json: %s</string>
     <string name="editor_build_out_of_memory">Out of memory, build failed</string>
     <string name="editor_backup_dir_create_failed">Could not create backup directory</string>
-    <string name="editor_backup_success">Backup successful, saved to: %s</string>
     <string name="editor_install_apk_not_exists">APK file does not exist</string>
     <string name="editor_unknown_path">Unknown path</string>
 
@@ -441,14 +407,11 @@
     <string name="analyse_deselect_all">Deselect all</string>
     <string name="analyse_copy_selected">Copy selected</string>
     <string name="analyse_no_classes_detected">No importable Java classes detected</string>
-    <string name="analyse_loading">Analyzing…</string>
     <string name="analyse_analysis_failed">Analysis failed: %s</string>
     <string name="analyse_please_select_classes">Please select classes to import</string>
     <string name="analyse_import_copied">Copied %d import statements</string>
     <string name="analyse_multiple_ambiguous">Multiple classes with same name, please select one at a time</string>
     <string name="analyse_more_items">+%d</string>
-    <string name="editor_run_failed">Run failed</string>
-
     <!-- Attribute Screen -->
     <string name="attribute_icon_change_hint">Tap to change project icon</string>
     <string name="attribute_app_name">App name</string>
@@ -511,20 +474,6 @@
     <string name="unknown">Unknown</string>
 
     <!-- ApkBuilder errors -->
-    <string name="apk_builder_error_extract_core">error: Could not extract core APK file</string>
-    <string name="apk_builder_error_modify_manifest">error: Failed to modify AndroidManifest.xml</string>
-    <string name="apk_builder_error_add_files">error: Failed to add project files to APK</string>
-    <string name="apk_builder_error_sign">error: APK signing failed</string>
-    <string name="apk_builder_error_build_failed">error: Build failed: %s</string>
-    <string name="apk_builder_error_encrypt_lua_failed">error: Failed to encrypt Lua file: %s</string>
-    <string name="apk_builder_error_encrypted_file_not_exists">error: Encrypted file does not exist: %s</string>
-    <string name="apk_builder_error_lua_compile_failed">error: Lua file compilation failed: %s</string>
-    <string name="apk_builder_error_aly_compile_failed">error: ALY file compilation failed: %s</string>
-    <string name="apk_builder_error_lua_state_invalid">error: LuaState invalid or closed</string>
-    <string name="apk_builder_error_project_dir_not_exists">error: Project directory does not exist: %s</string>
-    <string name="apk_builder_error_source_dir_not_exists">error: Source directory does not exist: %s</string>
-    <string name="apk_builder_error_zipalign_failed">error: APK alignment failed</string>
-
     <!-- FileTree - file action menu -->
     <string name="filetree_new_file">New file</string>
     <string name="filetree_new_folder">New folder</string>
@@ -552,7 +501,6 @@
     <string name="filetree_rename_hint">New name</string>
 
     <!-- FileTree - Toast messages -->
-    <string name="filetree_folder_create_failed">Creation failed</string>
     <string name="filetree_rename_success">Rename successful</string>
     <string name="filetree_rename_failed">Rename failed</string>
     <string name="filetree_path_copied">Path copied</string>
@@ -582,45 +530,13 @@
     <string name="error">Error</string>
 
     <!-- CrashLogListDialog -->
-    <string name="crash_log_title">Crash Logs</string>
-    <string name="crash_log_clear">Clear all logs</string>
-    <string name="crash_log_empty">No crash logs</string>
-    <string name="crash_log_count">%d crash log files total</string>
-    <string name="crash_log_time">Time: %s</string>
-    <string name="crash_log_size">Size: %.2f KB</string>
-    <string name="crash_log_view">View</string>
-    <string name="crash_log_cleared">All crash logs cleared</string>
-    <string name="crash_log_clear_failed">Clear failed</string>
-
     <!-- Error log (settings) -->
-    <string name="settings_error_log">Error Log</string>
-    <string name="settings_error_log_enabled">Record error log</string>
-    <string name="settings_error_log_enabled_desc">Write runtime output and errors to luaforge.log for troubleshooting</string>
-    <string name="settings_error_log_view">View error log</string>
-    <string name="settings_error_log_view_desc">Show recent ERROR level entries</string>
-    <string name="settings_error_log_export">Export log file</string>
-    <string name="settings_error_log_export_desc">Share the full log file via the system share sheet</string>
-    <string name="settings_error_log_clear">Clear log</string>
-    <string name="settings_error_log_clear_desc">Delete the current log file content</string>
-    <string name="settings_error_log_cleared">Log cleared</string>
-    <string name="settings_error_log_empty">No error log entries</string>
-    <string name="settings_error_log_dialog_title">Error Log</string>
-    <string name="settings_error_log_export_failed">Export failed</string>
-    <string name="settings_error_log_share_title">Share log</string>
     <!-- CrashInfoScreen -->
     <string name="crash_info_title">App Crashed</string>
     <string name="crash_info_copy_crash_log">Copy crash info</string>
     <string name="crash_info_exit_the_app">Exit the app</string>
     <string name="crash_info_copied">Crash info copied to clipboard</string>
     
-    <string name="new_project_version_not_selected_error">Please select an AndroLua version</string>
-<string name="new_project_version_title">AndroLua Version</string>
-<string name="new_project_complex_libraries_title">Complex Libraries</string>
-<string name="new_project_jar_libraries_title">JAR Libraries</string>
-<string name="new_project_simple_libraries_title">Lua &amp; Native Libraries</string>
-
-<string name="code_editor_terminal">Terminal</string>
-
     <!-- MCP service -->
     <string name="settings_mcp">MCP</string>
     <string name="settings_mcp_service">MCP Service</string>
@@ -644,17 +560,12 @@
     <string name="settings_mcp_persistent_notification_desc">Show a persistent notification while keeping alive; tap the button to copy the MCP address</string>
     <string name="settings_mcp_battery_exempt">Battery optimization exemption</string>
     <string name="settings_mcp_battery_exempt_desc">Request battery optimization whitelist for better background survival</string>
-    <string name="settings_mcp_battery_exempt_requested">Battery exemption requested</string>
     <string name="settings_mcp_battery_exempt_unavailable">Not supported or not needed on this device</string>
-    <string name="settings_mcp_battery_exempt_denied">Not whitelisted; you can allow it manually in system settings later</string>
     <string name="mcp_notification_channel">MCP service keep-alive</string>
     <string name="mcp_notification_channel_desc">Foreground keep-alive notification for MCP service</string>
     <string name="mcp_notification_title">LuaForge MCP service running</string>
-    <string name="mcp_notification_text">Address: %1$s (tap the button to copy)</string>
     <string name="mcp_notification_text_unknown">MCP service kept alive in background</string>
     <string name="mcp_notification_copy_one">Copy %1$s</string>
-    <string name="mcp_notification_copy">Copy address</string>
-
     <string name="settings_mcp_notification_permission">Notification permission</string>
     <string name="settings_mcp_notification_permission_granted">Granted; the persistent notification can be shown</string>
     <string name="settings_mcp_notification_permission_denied">Not granted; the persistent notification won\'t show. Tap to enable</string>
@@ -681,7 +592,6 @@
     <string name="settings_abi_arm32_desc">32-bit only, for older 32-bit devices</string>
     <string name="code_editor_build_type_release_desc">Disable debug mode</string>
     <string name="code_editor_build_type_default_desc">Build using the encryption and debug settings from project properties</string>
-    <string name="code_editor_package_mode">Packaging</string>
     <string name="code_editor_package_mode_enc">Standard encryption</string>
     <string name="code_editor_package_mode_enc_desc">Scripts stay as separate encrypted files</string>
     <string name="code_editor_package_mode_dex">Embed in dex</string>
@@ -707,7 +617,6 @@
     <string name="settings_crash_copied">Crash details copied</string>
 
     <string name="settings_build_signing">Build &amp; Signing</string>
-    <string name="settings_build_signing_desc">Packaging ABI and APK signing configuration</string>
     <string name="settings_build_slim">Build Slimming</string>
     <string name="settings_build_slim_desc">When on, only classes declared or referenced by the project are packaged, and classes duplicated with the built-in template are removed. Uses R8 reachability shrinking and falls back to a normal build on failure.</string>
     <string name="settings_build_slim_on">On: smaller APK, slightly slower first build</string>
@@ -722,61 +631,12 @@
     <string name="settings_sign_key_password">Key password</string>
     <string name="settings_sign_incomplete">Signing config incomplete; falls back to built-in signing</string>
 
-    <string name="collab_title">Collaboration</string>
-    <string name="collab_role_host">Host</string>
-    <string name="collab_role_client">Client</string>
-    <string name="collab_role_select">Role</string>
     <string name="collab_shared_project">Shared project</string>
-    <string name="collab_shared_project_desc">Choose the project directory to share on the LAN</string>
     <string name="collab_local_project">Local sync directory</string>
-    <string name="collab_local_project_desc">Connect once and the remote project is downloaded into the local project library automatically</string>
-    <string name="collab_pick_project">Pick project</string>
-    <string name="collab_pick_dir">Pick directory</string>
     <string name="collab_port">Listen port</string>
     <string name="collab_token">Access token (optional)</string>
     <string name="collab_remote_host">Host address</string>
-    <string name="collab_remote_host_hint">e.g. 192.168.1.10</string>
     <string name="collab_remote_port">Host port</string>
-    <string name="collab_start">Start collab</string>
-    <string name="collab_stop">Stop collab</string>
-    <string name="collab_running">Running</string>
-    <string name="collab_stopped">Stopped</string>
-    <string name="collab_connect">Connect &amp; sync</string>
-    <string name="collab_sync_now">Sync now</string>
-    <string name="collab_rev">Revision %1$d</string>
-    <string name="collab_endpoints">Share addresses</string>
-    <string name="collab_history">Commit history</string>
-    <string name="collab_snapshot">Commit snapshot</string>
-    <string name="collab_snapshot_desc">Commit the current project state as a git snapshot</string>
-    <string name="collab_snapshot_message">Snapshot message</string>
-    <string name="collab_rollback">Rollback</string>
-    <string name="collab_rollback_confirm">Rollback to this commit? The working tree will be overwritten.</string>
-    <string name="collab_rolled_back">Rolled back to %1$s</string>
-    <string name="collab_no_history">No commits yet</string>
-    <string name="collab_author">Author</string>
-    <string name="collab_status_title">Collab status</string>
-    <string name="collab_error">Error: %1$s</string>
-    <string name="collab_need_host">Please enter the host address</string>
-    <string name="collab_project_out_of_range">Only projects inside the project library can be shared (a first-level project folder under the library root)</string>
-    <string name="collab_syncing_progress">Downloading %1$d / %2$d</string>
-    <string name="collab_auto_downloading">Downloading project files...</string>
-    <string name="collab_auto_download_done">Project synced locally: %1$s</string>
-    <string name="collab_shared_root_hint">Only projects inside the project library can be selected</string>
-    <string name="collab_need_project">Please choose a project directory</string>
-    <string name="collab_started">Collaboration started</string>
-    <string name="collab_start_failed">Failed to start collaboration</string>
-    <string name="collab_changes">%1$d changes pending</string>
-    <string name="collab_refresh">Refresh</string>
-    <string name="collab_snapshot_hint">Enter a message for this snapshot</string>
-
-    <string name="collab_conflicts_title">Sync conflicts (%1$d)</string>
-    <string name="collab_conflicts_desc">These files changed on both sides with different content. Your local version was kept; choose which side wins.</string>
-    <string name="collab_conflict_keep_local">Keep mine</string>
-    <string name="collab_conflict_keep_remote">Use remote</string>
-    <string name="collab_conflict_resolved">Resolved: %1$s</string>
-    <string name="collab_conflict_failed">Failed: %1$s</string>
-    <string name="collab_upload_now">Upload local changes</string>
-    <string name="collab_uploaded">Uploaded %1$d files</string>
     <string name="collab_editor_conflicts">%1$d file(s) changed externally while you have unsaved edits</string>
     <string name="collab_editor_keep_mine">Keep mine</string>
     <string name="collab_editor_accept_disk">Use disk version</string>
