@@ -27,10 +27,19 @@ jobs:
     # 文件末尾的 */ 只关掉内层,报 "Unclosed comment" 且位置指向文件末尾,
     # 与实际肇事行相距几百行。这个脚本直接指到出问题的那一行。
     # 放在编译前跑,失败时不必等 8 分钟构建。
-    - name: Static check (Kotlin comments + doc consistency)
+    #
+    # check_lua.py 查的是随包 Lua 脚本(布局助手 / 调试浮窗):它们跑在
+    # app 自己注入的 Lua 运行时里,编译期完全覆盖不到,而历史上两次
+    # "打开助手即崩"都是"调用了已被删除的全局函数"。需要 luac 才能做语法检查。
+    # test_lua_assets.lua 用替身宿主验行为(序列化往返、子控件顺序),
+    # 静态检查抓不到这类逻辑错误。
+    - name: Static check (Kotlin comments + docs + Lua assets)
       run: |
+        sudo apt-get update -qq && sudo apt-get install -y -qq lua5.4 > /dev/null
         python3 tools/check_kotlin.py
         python3 tools/check_docs.py
+        python3 tools/check_lua.py
+        lua5.4 tools/test_lua_assets.lua
 
     # 工程在 app/build.gradle.kts 与 core-apk/build.gradle.kts 里把 CMake 版本
     # 固定为 3.31.6,而 runner 镜像自带的 CMake 版本随镜像更新而变

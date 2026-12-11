@@ -64,6 +64,67 @@
   - 补上 `MarkdownView`（仅布局助手内可用，属 IDE 本体，项目里引用会 ClassNotFound，
     文档已注明）
   - 右上角「保存」图标改为按 `?attr/textColorPrimary` 着色，深色主题下不再黑底黑字
+- **布局助手与调试浮窗回到 Lua 实现，并整体重构这批脚本**
+  - 1.7.1 开发期曾把两者改写成 Kotlin(`uibuilder` / `debugger` 包,约 4000 行),
+    现全部撤回:助手与浮窗的价值在"跟随运行时行为",用两套实现描述同一件事
+    迟早会分叉,而分叉本身就是缺陷来源
+  - `luadiv.lua` 升级为**唯一的公共基础模块**,新增三组能力:
+    `themeColor`(按主题属性取色)、`isLightTheme` / `applyStatusBarAppearance`
+    (状态栏明暗跟随主题)、`log` / `info` / `warn` / `error`(统一日志出口)
+  - 顺带消掉 `main.lua` 与 `loadlayout2.lua` 里**逐字重复**的两份"解析日志路径
+    + 追加一行"逻辑(约 20 行 × 2);标签拼法只在一处维护
+  - `main.lua`:
+    - 去掉 `try/catch` 方言语法,改标准 `pcall` —— 原来这个文件 `luac` 都解析不了,
+      等于完全进不了静态检查
+    - **参数缺失先报错**:`luapath` 为 nil 时不再崩在几十行之后的
+      `attempt to index a nil value`,而是开头给出可读原因
+    - **状态栏按主题走、不再隐藏导航栏**:原实现无条件
+      `LIGHT_STATUS_BAR | HIDE_NAVIGATION`,深色主题下状态栏图标看不清,
+      三键导航还被整个藏掉
+    - 属性改动/添加控件的"渲染失败回滚"收成一个函数(原来 4 处各写一遍)
+  - `method.lua`:
+    - **`dumplayout` 不再输出非法文本**:布局表里可以有函数(如
+      `{ function(v) return ListView(v) end }` 这种工厂节点),原实现走
+      `tostring(v)` 分支写成 `function: 0x7f...`,存回去之后 `.aly` 直接语法错误,
+      用户下次打开就废了
+    - **属性输出顺序稳定**:按 `pairs` 顺序输出时,同一份布局每次保存得到不同排列,
+      git diff 全是噪点。改为按属性名排序
+    - 删掉从未被调用的 `getAbs` / `toWH` / `to`(其中 `toWH` 还依赖本项目方言的
+      `tointeger`,标准 Lua 里没有)
+    - `isInstance` 包住 `luajava.instanceof`:类未绑定时传 nil 会抛
+      ClassCastException,一个"没绑定"会变成"整个属性面板刷不出来"
+  - `loadlayout2.lua`:
+    - **子控件改为按 `1,2,3…` 下标升序创建**(原来用 `pairs` 遍历,顺序不保证)。
+      LinearLayout 里的控件顺序会与 `.aly` 里写的顺序不一致 —— 所见即所得工具里
+      这是硬伤
+    - 属性先于子控件应用(减少每加一个子控件就触发一次重排)
+    - 删掉未被引用的 `dump` 函数与 `override` / `tableConcat` 局部变量
+  - `classes.lua`(1.7.1 前半段已有):逐个 `pcall` 绑定,缺失项收进
+    `_G.__lfMissingClasses`,不再"一个类没了整个助手起不来"
+- **调试浮窗(`debugger.lua`)**
+  - **菜单不再依赖 appcompat 的 XML 布局**:`PopupMenu.show()` 会 inflate
+    `abc_popup_menu_item_layout`,该布局引用 `?attr/actionBarSize` 一类属性;
+    而 `LuaActivity` **在 manifest 里没有指定主题**,系统默认主题不含这些属性,
+    inflate 失败直接崩。现在首选 PopupMenu,失败退回**纯代码构建**的
+    `PopupWindow + ListView`(不加载任何 XML)
+  - **缓冲裁剪改为批量**:原来每条 `print` 都可能 `table.remove(t, 1)`,
+    2000 条时每次都是 O(n) 的整体搬移;改为触顶后一次性裁到 90%,
+    用 `table.move` 一次搬完
+  - **缓冲按实例创建**:原来 `prints = {}` 写在类表里,是所有实例共享的 ——
+    关掉一页再开另一页,新浮窗会继承旧页面的输出
+  - **报错态会自动退回常态**:原来 `Erroring` 一直红到会话结束,"红球"失去提示意义
+  - 删掉 `readLog`(依赖 `io.popen("logcat")`,普通设备只会返回空串,且从未被调用)
+- **新增 `tools/check_lua.py`:随包 Lua 脚本的静态检查**
+  - 背景:1.7.0 移除 `UiUtil` / `ThemeUtil` 时连带删掉了 `dp2px` /
+    `actionBarSize` / `applyEdgeToEdgePreference`,而助手脚本仍在调用 ——
+    连续两次"打开即崩"都是这一类,而 `luac -p` 查不出、单测也覆盖不到
+    (测试是 JVM 纯逻辑,不启 Lua VM)
+  - 现在一条命令扫出"调用了未定义的全局函数";本项目方言文件
+    (`global` 语句等)自动识别并跳过,不误判
+  - 配套 `tools/test_lua_assets.lua`:用替身宿主(不需要设备/模拟器)验**行为** ——
+    `dumplayout` 序列化往返、属性输出顺序确定、函数值不被写成 `function: 0x…`、
+    `loadlayout2` 子控件按下标升序创建
+  - 两者都已接入 CI,与 `check_kotlin.py` / `check_docs.py` 一起在编译前跑
 - **原生库入口收敛到 `lib/`,`libs/` 不再接受 `.so`**
   - 原因:`libs/` 是平铺目录,同一份 `.so` 装不下多个 ABI;而 Android 只把根级
     `lib/<abi>/` 当原生库目录。两套机制并存只会让人不知道文件该放哪
@@ -193,7 +254,7 @@
   - 没有引入 `androidx.security:security-crypto`:它长期处于 alpha/beta,
     为加密几个字符串引入整套 Tink 传递依赖不划算
 - **CI 增强**
-  - 编译前跑 `tools/check_kotlin.py` + `tools/check_docs.py`(1 秒级)
+  - 编译前跑 `tools/check_kotlin.py` + `tools/check_docs.py` + `tools/check_lua.py`(秒级)
   - 开启 `org.gradle.caching`:CI 每次干净 clone,缓存可省约一半时间
   - 输出 APK 体积报告;上传 R8 `mapping.txt`(保留 30 天)——没有它,release
     崩溃栈的类名与行号无法还原
@@ -204,34 +265,6 @@
   的 `encryptor` 声明)。详见 `devdoc/ENCRYPTION.md`
 - **密钥拆分**:`SettingsCipher` 的种子由单个常量拆成三段、乱序拼接并叠一层置换。
   不改变"客户端密钥必然可提取"这个事实,只抬高静态扫出完整种子的门槛
-
-### 布局助手与调试助手改为 Kotlin
-
-两个 IDE 内部工具原本完全由 Lua 脚本驱动，现在改为原生 Kotlin 实现。
-
-- **布局预览**：`assets/layouthelper/*.lua`（约 2500 行）→
-  `uibuilder` 包（`AlyParser` / `LayoutRenderer` / `WidgetClassResolver` / `WidgetPalette`）
-  - 打开预览不再需要启动 Lua VM、编译并执行数千行脚本
-  - 改一个属性只重设该属性，不再整棵 View 树重建（原实现每改一处都全量重建，
-    是预览卡顿的直接原因）
-  - **控件清单改为运行时发现**：旧 `classes.lua` 手写 123 个类名，
-    依赖升级删掉或改了某个控件后，`importClass` 会在那一行抛错，
-    导致整个脚本中断、后续控件全部注册不上，助手直接打不开。
-    新实现按需解析，缺一个只影响那一个
-- **调试浮窗**：`assets/debugger.lua`（413 行）→
-  `debugger` 包（`DebuggerHost` / `DebugWindow` / `DebugFloatingView`）
-  - 界面、拖动、菜单、缓冲全部在 Kotlin；Lua 侧只留最小桥接，
-    负责接管 `print` / `onError`（只有 Lua 能做这件事）
-  - 缓冲改用 `ArrayDeque`：原实现用 `table.remove(t, 1)` 逐条搬移，
-    高频输出下是 O(n)
-- **修掉两处导致助手打不开的问题**
-  - `Class not found: com.luaforge.studio.ui.components.MarkdownView`：
-    R8 会混淆按字符串引用的类，已补 keep 规则（只保 `ui.components` 与 `widget`）
-  - `classes.lua` 缺少容错：已改为逐个 `pcall` 绑定，缺失项收进
-    `_G.__lfMissingClasses` 供诊断
-
-> 旧 Lua 脚本暂时保留在 `assets/` 内：新实现在真机上的渲染效果尚未充分验证，
-> 留着它们才有退回的余地。确认稳定后再删。
 
 ### 路径规范化
 
@@ -250,6 +283,8 @@
 - 读取侧兼容旧路径:迁移失败时 `get_editor_logs`、崩溃记录列表仍能看到旧数据
 - 随包 Lua 脚本(`loadlayout.lua`、`layouthelper/*.lua`)改为运行时向 `LfPaths` 询问路径,
   不再写死;类不可用时回退默认值,脚本拷到其它运行时也能跑
+- 1.7.1 起路径解析与写盘统一收进 `layouthelper/luadiv.lua` 的 `logFile()` / `log()`,
+  各脚本不再各持一份实现
 
 ## 1.7.0
 

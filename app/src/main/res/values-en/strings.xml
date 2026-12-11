@@ -410,6 +410,7 @@
     <string name="code_editor_no_active_file">No active file open</string>
     <string name="code_editor_current_file_not_supported">Current file not supported</string>
     <string name="code_editor_cannot_get_content">Cannot get file content</string>
+    <string name="code_editor_layout_helper_not_installed">Layout helper not installed</string>
     <string name="code_editor_run_env_not_found">Unable to start Lua runtime</string>
     <string name="code_editor_run_permission_denied">Insufficient permissions to start runtime</string>
     <string name="code_editor_run_failed">Start failed: %s</string>

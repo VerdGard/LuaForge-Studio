@@ -285,12 +285,5 @@
             </intent-filter>
         </receiver>
 
-        <!-- 布局助手(替代 assets/layouthelper/main.lua)。
-             原生实现:不需要启动 Lua VM,且控件解析失败不会整体崩溃。 -->
-        <activity
-            android:name=".uibuilder.LayoutHelperActivity"
-            android:exported="false"
-            android:theme="@style/AppTheme" />
-
     </application>
 </manifest>

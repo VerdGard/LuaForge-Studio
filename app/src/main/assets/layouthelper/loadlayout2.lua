@@ -26,10 +26,8 @@ local stringSub = string.sub
 local stringFormat = string.format
 local tableUnpack = table.unpack
 local tableInsert = table.insert
-local tableConcat = table.concat
 local bindClass = luajava.bindClass
 local newInstance = luajava.newInstance
-local override = luajava.override
 local instanceof = luajava.instanceof
 
 local String = bindClass "java.lang.String"
@@ -156,30 +154,18 @@ local function normalizeAttributes(layout)
   end
 end
 
--- 布局属性告警落盘:写入应用日志(logs/luaforge.log),便于 MCP 运行时检查与排查
--- 日志路径:优先问运行时(core 的 LfPaths 会按可写性选择外部/私有目录),
--- 类不存在(脚本被拷到其它运行时)时退回约定的默认路径。
-local function resolveLogPath()
-  local ok, paths = pcall(function()
-    return luajava.bindClass("com.luaforge.studio.utils.LfPaths")
-  end)
-  if ok and paths ~= nil then
-    local ok2, p = pcall(function() return paths.logFile(activity) end)
-    if ok2 and type(p) == "string" and p ~= "" then return p end
-  end
-  return "/storage/emulated/0/LuaForge-Studio/logs/luaforge.log"
-end
-local layoutLogPath = resolveLogPath()
+-- 布局属性告警落盘:写入应用日志(logs/luaforge.log),便于 MCP 运行时检查与排查。
+--
+-- 路径解析与写盘都收在 luadiv 里:这里原先自带一份,与 main.lua 里那份逐字
+-- 重复,两处的时间格式/标签拼法只要一处改动就会分叉。标签用 loadlayout 以
+-- 便按模块过滤。
+local Luadiv = require "luadiv"
 local function logLayoutWarning(attribute, value, err)
-  pcall(function()
-    local file = io.open(layoutLogPath, "a+")
-    if file then
-      file:write(stringFormat("[%s] [WARN] [loadlayout] 未知或无法设置的属性 key='%s' value='%s'%s\n",
-        os.date("%Y-%m-%d %H:%M:%S"), tostring(attribute), tostring(value),
-        err and (" error=" .. tostring(err)) or ""))
-      file:close()
-    end
-  end)
+  Luadiv.log("WARN",
+    stringFormat("未知或无法设置的属性 key='%s' value='%s'%s",
+      tostring(attribute), tostring(value),
+      err and (" error=" .. tostring(err)) or ""),
+    "loadlayout")
 end
 
 local ruleConstants = {
@@ -463,25 +449,6 @@ local function alyloader(path)
   end
 end
 tableInsert(package.searchers, alyloader)
-
---- 把表转换为字符串
----@param t table
----@return string
-local function dump(t)
-  local _t = {
-    tostring(t),
-    "\t{"
-  }
-  for k, v in pairs(t) do
-    if type(v) == "table" then
-      tableInsert(_t, "\t\t" .. tostring(k) .. " = { " .. tostring(v[1]) .. " ... }")
-     else
-      tableInsert(_t, "\t\t" .. tostring(k) .. " = " .. tostring(v))
-    end
-  end
-  tableInsert(_t, "\t}")
-  return tableConcat(_t, "\n")
-end
 
 local dimensionCache = {} -- 缓存尺寸计算结果
 --- 把尺寸转换为对应的px
@@ -1194,36 +1161,46 @@ function loadlayout(layout, views, parentViewClass)
   -- 重置延迟设置表（改为局部变量，避免递归调用时互相干扰）
   local deferredSet = {}
 
+  -- 属性与子控件的应用顺序必须分开处理:
+  --
+  -- * 属性(字符串键)先设 —— 子控件加进来之前把 padding/gravity 之类定下来,
+  --   免得每加一个子控件都触发一次重排;
+  -- * 子控件(数字键)再按**下标升序**加 —— `pairs` 的遍历顺序不保证是
+  --   1,2,3…,一旦乱序,LinearLayout 里的控件就会和 `.aly` 里写的顺序不一致,
+  --   用户看到的是"布局助手里跟运行时不一样"。运行时那份 loadlayout 也有
+  --   同样的问题,但布局助手是所见即所得工具,顺序错更致命。
   for k, v in pairs(layout) do
-    if excludeAttributes[k] then
-      goto _continue_
+    if type(k) == "string" and not excludeAttributes[k] then
+      local ok, err = pcall(setAttribute, view, k, v, layoutParams, views, deferredSet)
+      if not ok then
+        local _, i = stringFind(err, ":%d+:")
+        err = stringSub(err, i or 1)
+        error("加载布局错误: " .. err .. " 键='" .. k .. "' 值='" .. tostring(v) .. "'", 0)
+      end
     end
+  end
+
+  -- 收集数字键后排序,保证子控件顺序与 `.aly` 书写顺序一致
+  local childKeys = {}
+  for k in pairs(layout) do
     if type(k) == "number" and k ~= 1 then
-      -- 添加子视图加载的错误信息
-      local success, childView = pcall(function()
-        if instanceof(v, View) then
-          return v
-        else
-          return loadlayout(v, views, viewClass)
-        end
-      end)
-      
-      if not success then
-        -- 简化错误信息
-        error("加载子视图在索引[" .. k .. "]时出错:\n" .. childView, 0)
-      end
-      
-      view.addView(childView)
-     else
-      -- 设置属性并且处理报错（传递 deferredSet）
-      local e, s = pcall(setAttribute, view, k, v, layoutParams, views, deferredSet)
-      if not e then
-        local _, i = stringFind(s, ":%d+:")
-        s = stringSub(s, i or 1)
-        error("加载布局错误: " .. s .. " 键='" .. k .. "' 值='" .. tostring(v) .. "'", 0)
-      end
+      childKeys[#childKeys + 1] = k
     end
-::_continue_::
+  end
+  table.sort(childKeys)
+
+  for _, k in ipairs(childKeys) do
+    local v = layout[k]
+    local ok, childView = pcall(function()
+      if instanceof(v, View) then
+        return v
+      end
+      return loadlayout(v, views, viewClass)
+    end)
+    if not ok then
+      error("加载子视图在索引[" .. k .. "]时出错:\n" .. tostring(childView), 0)
+    end
+    view.addView(childView)
   end
 
   -- 处理延迟设置(ConstraintLayout约束和RelativeLayout规则)

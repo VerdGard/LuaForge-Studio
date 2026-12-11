@@ -158,7 +158,10 @@ end
 
 #### 使用建议
 
-仓库内 `.lua/.aly` **实际只用了 `try/catch`**(`assets/layouthelper/main.lua:197,214`)。
+1.7.1 起,**仓库内 `.lua` 脚本已全部改为标准 Lua 写法**(唯一例外是
+`core/src/main/resources/lua/memory.lua` 的 `global` 声明语句)。布局助手原先用的
+`try/catch` 已换成 `pcall` —— 那个文件因此重新可以进 `luac -p` 静态检查。
+
 其余扩展属于"解析器支持但生态未用"。给用户写业务代码时优先用标准写法
 (`if/elseif`、`pcall`、`local`)—— 可读性、工具链兼容性都更好,也不会踩到上面那些边界。
 
@@ -398,25 +401,18 @@ ids.title.setText("也改过了")
 `loadlayout.lua` 往 `package.searchers` 注入了 `alyloader`,识别 `\27Lua` 预编译签名,
 否则按 `return <内容>` 当表达式加载。所以 `require "page1"` 能直接拿到布局表。
 
-#### 项目代码只用运行时那一份
+#### 两套实现
 
-| 位置 | 用途 |
-|---|---|
-| `core/src/main/resources/lua/loadlayout.lua` | **运行时**(项目实际使用) —— 写项目代码以它为准 |
+| 文件 | 用途 | 差异 |
+|---|---|---|
+| `core/src/main/resources/lua/loadlayout.lua` | **运行时**(项目实际使用) | 基准实现 |
+| `app/src/main/assets/layouthelper/loadlayout2.lua` | 布局助手(IDE 内部预览用) | 额外支持三方控件白名单(`_G.THIRD_PARTY_WIDGET_SUPPORT`)、布局助手的点选/选中态 |
 
-布局预览(`.aly` 预览)自 1.7.1 起改为 **Kotlin 实现**,不再使用 Lua:
-`app/src/main/kotlin/com/luaforge/studio/uibuilder/` 下的
-`AlyParser`(解析 `.aly`)→ `LayoutRenderer`(渲染成 View)→ `WidgetClassResolver`
-(控件按需解析)。旧的 `assets/layouthelper/*.lua` 已不被调用。
+两者对 `pages` / `pagesWithTitle` / 事件字符串 / `id` 的语义**完全一致**,
+写项目代码以运行时那份为准。
 
-这不是纯语言替换,解决了两个真实问题:
-- **控件清单不会随依赖更新** —— 旧 `classes.lua` 手写 123 个类名,依赖升级
-  删掉或改了某个控件后,`importClass` 会在那一行抛错,导致**整个脚本中断**,
-  后面所有控件都注册不上,布局助手直接起不来。新实现按需解析,缺一个只影响
-  那一个。
-- **R8 会混淆按字符串引用的类** —— 旧实现用 `luajava.bindClass` 按类名字符串
-  绑定,混淆后 `Class.forName` 找不到(`Class not found: ...MarkdownView`)。
-  已给此类类补 keep 规则。
+> 1.7.1 起布局助手那份的子控件改为**按下标升序**创建(原用 `pairs`,顺序不保证),
+> 因此预览里看到的控件顺序与 `.aly` 书写顺序一致。运行时那份不受影响。
 
 #### 内置控件
 
@@ -1415,11 +1411,10 @@ MCP 只允许访问这些根:
   (`initLua` 1397-1500、回调 214-944、`initENV` 1575-1610、`sendError` 1861-1880)、
   `app/src/main/jni/lua/lua.h`(版本宏/签名)、`core/src/main/java/com/luajava/LuaState.java`
 - 语言扩展:`app/src/main/jni/lua/llex.h`、`llex.c`、`lparser.c`
-- Lua 库:`core/src/main/resources/lua/{import,loadlayout,loadmenu,loadbitmap,Colors,memory}.lua`
-- 布局预览(Kotlin):`app/src/main/kotlin/com/luaforge/studio/uibuilder/`
-  (`AlyParser` / `LayoutRenderer` / `WidgetClassResolver` / `WidgetPalette`)
-- 调试浮窗:`app/src/main/kotlin/com/luaforge/studio/debugger/`
-  (`DebuggerHost` / `DebugWindow` / `DebugFloatingView`)
+- Lua 库:`core/src/main/resources/lua/{import,loadlayout,loadmenu,loadbitmap,Colors,memory}.lua`、
+  `app/src/main/assets/layouthelper/{main,method,luadiv,loadlayout2,classes,layoutData}.lua`、
+  `app/src/main/assets/debugger.lua`(调试浮窗)
+- 随包 Lua 脚本的静态检查:`tools/check_lua.py`(语法 + 未定义全局引用)
 - Java 桥接:`app/src/main/jni/luajava/luajava.c`(void 返回 self、`ljlib` 函数表、共享元表)、
   `core/src/main/java/com/luajava/LuaJavaAPI.java`(setter/getter 解析、`javaOverride`)
 - 内置控件:`core/src/main/kotlin/com/luaforge/studio/widget/BuiltinWidgets.kt`、

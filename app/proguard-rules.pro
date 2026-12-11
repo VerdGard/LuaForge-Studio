@@ -178,9 +178,10 @@
 # 布局助手(`assets/layouthelper/classes.lua`)用 luajava.bindClass 按**字符串**
 # 类名绑定 IDE 自带控件(如 com.luaforge.studio.ui.components.MarkdownView)。
 # R8 看不到这层引用,会把类名混淆成 a.b.c —— 运行时 Class.forName 找不到,
-# 布局助手启动即报 "Class not found: com.luaforge.studio.ui.components.MarkdownView"。
+# 该控件在助手面板里静默消失(1.7.1 起 classes.lua 已改为逐个 pcall 容错,
+# 不再整体崩溃,但控件仍然用不了)。
 #
-# 只保 app 模块里"会被 Lua 按名字查找"的这些包:
+# 只保"会被 Lua 按名字查找"的这些包:
 #   ui.components  预览控件(MarkdownView)
 #   widget         MaterialTextField 等自有控件
 # 不用 `-keep class com.luaforge.studio.**` 一揽子保住 —— 那会让整个 IDE

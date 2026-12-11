@@ -192,18 +192,16 @@ read_build_log              # 失败后立刻读最近一次,直接看到卡在�
 两者读的是**同一个文件** `luaforge.log`,因此内容永远一致;进程重启后历史也还在。
 写入方有两个:IDE 埋点(`LogCatcher`)与 core 运行时(`RuntimeLog`)。
 
-### 调试浮窗
+### 调试浮窗(debugger.lua)
 
-调试运行(**debugmode 项目**)时,`DebuggerHost` 会向每个页面注入一段**最小 Lua 桥接**
-(接管全局 `print` / `onError`),浮窗界面与输出缓冲由 Kotlin 实现
-(`DebugFloatingView` / `DebugWindow`)。
+调试运行(**debugmode 项目**)时,`assets/debugger.lua` 会注入每个页面并显示浮窗,
+脚本接管全局 `print` 与 `onError`,项目里的所有 print 输出与 Lua 报错都进入浮窗缓冲。
+这里以只读 + 清空工具暴露给 MCP:读到的是运行中 LuaState 暴露的
+只读全局 `__lfDebugger`(浮窗实例),与浮窗展示同源。
 
-> 1.7.1 起浮窗不再是 413 行的 `debugger.lua`:原来建视图、拖动、菜单、缓冲
-> 全由 Lua + luajava 反射拼出,每处样式都要 `pcall` 兜底。现在 Lua 只负责
-> 接管 `print` —— 这件事只有 Lua 能做,其余都在 Kotlin。
-
-这里以只读 + 清空工具暴露给 MCP:读到的是运行中 LuaState 上由桥接脚本维护的
-只读全局 `__lfDebugger.prints`(表),它是"给 MCP 看的镜像",与浮窗展示同源。
+> 缓冲区是**按实例**创建的(1.7.1 起),上限 2000 条;触顶时一次性裁到 90%,
+> 不会在每条 `print` 上做整体搬移。因此 `bufferCount` 达到 2000 后会回落,
+> 这是正常的环形行为,不代表丢日志 —— 要完整历史请用 `get_logs` 读磁盘。
 
 | 工具 | 说明 | 参数 |
 | --- | --- | --- |
