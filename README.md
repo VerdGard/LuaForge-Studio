@@ -144,6 +144,17 @@
     用户自定义同名函数会与之冲突）。现在只用 `Https.get` 等表形式
   - 删除 MCP 元数据里对应的"兼容别名"条目、`@Deprecated` 的 `LOG_FILE_PATH` 常量
   - 内嵌的 AOSP / sora-editor 第三方源码不动
+- **补齐 1.7.0 废除协同开发时漏掉的清理**
+  - 功能本体(`CollabRepo` / `CollabServer` / `CollabClient` / 协同页 / MCP 相关工具)
+    在 1.7.0 已删除,但配置与文案残留了下来:
+  - `SettingsManager` 里 8 个 `preferencesKey` 声明 + 8 个 `SettingsData` 字段 +
+    加载/保存各 8 行 —— 每次启动都读写一遍 SharedPreferences,却没有任何消费者
+  - 54 条 `collab_*` 字符串(中英各一套)
+  - 同类残留一并清掉:旧「日志页」的 17 条 `logs_*`、旧「错误日志」的 15 条
+    `settings_error_log_*`、`crash_log_*` 9 条、`apk_builder_error_*` 13 条
+    (构建错误早已改为直接拼字符串返回),以及 25 个不再被引用的 drawable
+  - 共删除 1541 行、130 个字符串键、25 个图标文件;剩余资源经全仓库双向校验,
+    零悬空引用、中英键完全对齐
 - **settings.json 落盘加密**
   - 格式 `LFSET1:<Base64(IV||AES-256-GCM 密文+tag)>`；选 GCM 是因为它自带完整性校验，
     tag 不匹配即抛错，正好覆盖"配置文件被篡改"这个首要场景
