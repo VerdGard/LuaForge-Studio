@@ -177,9 +177,15 @@ MCP
 
 ## 开发者
 
+**原作者**
+
+wisyh · [@wisyh](https://github.com/wisyh) · [原始仓库](https://github.com/wisyh/LuaForge-Studio)
+
+**当前维护**
+
 VerdGard · [@VerdGard](https://github.com/VerdGard)
 
-以及在本仓库留下过提交的所有人。
+此外还有 CYQawa、贝瑟尔·雷纳 等贡献者。完整名单见 [提交记录](https://github.com/VerdGard/LuaForge-Studio/graphs/contributors)。
 
 ## 许可
 
