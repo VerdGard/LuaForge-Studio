@@ -58,6 +58,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -219,6 +220,7 @@ fun SettingsScreen(
 
     var appearanceExpanded by remember { mutableStateOf(false) }
     var languageExpanded by remember { mutableStateOf(false) }
+    var syntaxColorExpanded by remember { mutableStateOf(false) }
     var editorConfigExpanded by remember { mutableStateOf(false) }
     var buildSignExpanded by remember { mutableStateOf(false) }
     var showSignPicker by remember { mutableStateOf(false) }
@@ -807,258 +809,257 @@ fun SettingsScreen(
                                 )
                             }
                         }
-                    }
 
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 4.dp),
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
-                    )
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 4.dp),
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
+                        )
 
-                    SettingsListItem(
-                        title = stringResource(R.string.settings_tab_history),
-                        subtitle = stringResource(R.string.settings_tab_history_desc),
-                        leadingIcon = {
-                            Icon(
-                                Icons.Filled.History,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        trailingContent = {
-                            Switch(
-                                checked = currentSettingsState.enableTabHistory,
-                                onCheckedChange = {
-                                    updateSettingsWithSave(
-                                        currentSettingsState.copy(enableTabHistory = it)
-                                    )
-                                }
-                            )
-                        },
-                        onClick = {
-                            updateSettingsWithSave(currentSettingsState.copy(enableTabHistory = !currentSettingsState.enableTabHistory))
-                        }
-                    )
+                        SettingsListItem(
+                            title = stringResource(R.string.settings_tab_history),
+                            subtitle = stringResource(R.string.settings_tab_history_desc),
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Filled.History,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            trailingContent = {
+                                Switch(
+                                    checked = currentSettingsState.enableTabHistory,
+                                    onCheckedChange = {
+                                        updateSettingsWithSave(
+                                            currentSettingsState.copy(enableTabHistory = it)
+                                        )
+                                    }
+                                )
+                            },
+                            onClick = {
+                                updateSettingsWithSave(currentSettingsState.copy(enableTabHistory = !currentSettingsState.enableTabHistory))
+                            }
+                        )
 
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 4.dp),
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
-                    )
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 4.dp),
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
+                        )
 
-                    SettingsListItem(
-                        title = stringResource(R.string.settings_indent_guide),
-                        subtitle = stringResource(R.string.settings_indent_guide_desc),
-                        leadingIcon = {
-                            Icon(
-                                Icons.AutoMirrored.Filled.FormatIndentIncrease,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        trailingContent = {
-                            Switch(
-                                checked = currentSettingsState.indentGuideEnabled,
-                                onCheckedChange = {
-                                    updateSettingsWithSave(
-                                        currentSettingsState.copy(indentGuideEnabled = it)
-                                    )
-                                }
-                            )
-                        },
-                        onClick = {
-                            updateSettingsWithSave(currentSettingsState.copy(indentGuideEnabled = !currentSettingsState.indentGuideEnabled))
-                        }
-                    )
+                        SettingsListItem(
+                            title = stringResource(R.string.settings_indent_guide),
+                            subtitle = stringResource(R.string.settings_indent_guide_desc),
+                            leadingIcon = {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.FormatIndentIncrease,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            trailingContent = {
+                                Switch(
+                                    checked = currentSettingsState.indentGuideEnabled,
+                                    onCheckedChange = {
+                                        updateSettingsWithSave(
+                                            currentSettingsState.copy(indentGuideEnabled = it)
+                                        )
+                                    }
+                                )
+                            },
+                            onClick = {
+                                updateSettingsWithSave(currentSettingsState.copy(indentGuideEnabled = !currentSettingsState.indentGuideEnabled))
+                            }
+                        )
 
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 4.dp),
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
-                    )
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 4.dp),
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
+                        )
 
-                    SettingsListItem(
-                        title = stringResource(R.string.settings_completion_case_sensitive),
-                        subtitle = stringResource(R.string.settings_completion_case_sensitive_desc),
-                        leadingIcon = {
-                            Icon(
-                                Icons.AutoMirrored.Filled.MergeType,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        trailingContent = {
-                            Switch(
-                                checked = currentSettingsState.completionCaseSensitive,
-                                onCheckedChange = {
-                                    updateSettingsWithSave(
-                                        currentSettingsState.copy(completionCaseSensitive = it)
-                                    )
-                                }
-                            )
-                        },
-                        onClick = {
-                            updateSettingsWithSave(currentSettingsState.copy(completionCaseSensitive = !currentSettingsState.completionCaseSensitive))
-                        }
-                    )
+                        SettingsListItem(
+                            title = stringResource(R.string.settings_completion_case_sensitive),
+                            subtitle = stringResource(R.string.settings_completion_case_sensitive_desc),
+                            leadingIcon = {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.MergeType,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            trailingContent = {
+                                Switch(
+                                    checked = currentSettingsState.completionCaseSensitive,
+                                    onCheckedChange = {
+                                        updateSettingsWithSave(
+                                            currentSettingsState.copy(completionCaseSensitive = it)
+                                        )
+                                    }
+                                )
+                            },
+                            onClick = {
+                                updateSettingsWithSave(currentSettingsState.copy(completionCaseSensitive = !currentSettingsState.completionCaseSensitive))
+                            }
+                        )
                     
-                    SettingsListItem(
-                        title = stringResource(R.string.settings_per_project_word_wrap),
-                        subtitle = stringResource(R.string.settings_per_project_word_wrap_desc),
-                        leadingIcon = {
-                            Icon(
-                                Icons.AutoMirrored.Filled.TextSnippet,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        trailingContent = {
-                            Switch(
-                                checked = currentSettingsState.perProjectWordWrap,
-                                onCheckedChange = {
-                                    updateSettingsWithSave(
-                                        currentSettingsState.copy(perProjectWordWrap = it)
-                                    )
-                                }
-                            )
-                        },
-                        onClick = {
-                            updateSettingsWithSave(
-                                currentSettingsState.copy(
-                                    perProjectWordWrap = !currentSettingsState.perProjectWordWrap
+                        SettingsListItem(
+                            title = stringResource(R.string.settings_per_project_word_wrap),
+                            subtitle = stringResource(R.string.settings_per_project_word_wrap_desc),
+                            leadingIcon = {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.TextSnippet,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
                                 )
-                            )
-                        }
-                    )
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 4.dp),
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
-                    )
-
-                    SettingsListItem(
-                        title = stringResource(R.string.settings_hex_color_highlight),
-                        subtitle = stringResource(R.string.settings_hex_color_highlight_desc),
-                        leadingIcon = {
-                            Icon(
-                                Icons.Filled.ColorLens,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        trailingContent = {
-                            Switch(
-                                checked = currentSettingsState.hexColorHighlightEnabled,
-                                onCheckedChange = {
-                                    updateSettingsWithSave(currentSettingsState.copy(hexColorHighlightEnabled = it))
-                                }
-                            )
-                        },
-                        onClick = {
-                            updateSettingsWithSave(currentSettingsState.copy(hexColorHighlightEnabled = !currentSettingsState.hexColorHighlightEnabled))
-                        }
-                    )
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 4.dp),
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
-                    )
-
-                    SettingsListItem(
-                        title = stringResource(R.string.settings_long_press_select_line),
-                        subtitle = stringResource(R.string.settings_long_press_select_line_desc),
-                        leadingIcon = {
-                            Icon(
-                                Icons.Filled.Highlight,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        trailingContent = {
-                            Switch(
-                                checked = currentSettingsState.longPressSelectLine,
-                                onCheckedChange = {
-                                    updateSettingsWithSave(
-                                        currentSettingsState.copy(longPressSelectLine = it)
-                                    )
-                                }
-                            )
-                        },
-                        onClick = {
-                            updateSettingsWithSave(currentSettingsState.copy(longPressSelectLine = !currentSettingsState.longPressSelectLine))
-                        }
-                    )
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 4.dp),
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
-                    )
-
-                    SettingsListItem(
-                        title = stringResource(R.string.settings_symbol_auto_pair),
-                        subtitle = stringResource(R.string.settings_symbol_auto_pair_desc),
-                        leadingIcon = {
-                            Icon(
-                                Icons.Filled.Code,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        trailingContent = {
-                            Switch(
-                                checked = currentSettingsState.symbolAutoPair,
-                                onCheckedChange = {
-                                    updateSettingsWithSave(
-                                        currentSettingsState.copy(symbolAutoPair = it)
-                                    )
-                                }
-                            )
-                        },
-                        onClick = {
-                            updateSettingsWithSave(currentSettingsState.copy(symbolAutoPair = !currentSettingsState.symbolAutoPair))
-                        }
-                    )
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 4.dp),
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
-                    )
-
-                    SettingsListItem(
-                        title = stringResource(R.string.settings_third_party_widget),
-                        subtitle = stringResource(R.string.settings_third_party_widget_desc),
-                        leadingIcon = {
-                            Icon(
-                                Icons.Filled.Extension,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        trailingContent = {
-                            Switch(
-                                checked = currentSettingsState.thirdPartyWidgetSupport,
-                                onCheckedChange = {
-                                    updateSettingsWithSave(
-                                        currentSettingsState.copy(thirdPartyWidgetSupport = it)
-                                    )
-                                }
-                            )
-                        },
-                        onClick = {
-                            updateSettingsWithSave(
-                                currentSettingsState.copy(
-                                    thirdPartyWidgetSupport = !currentSettingsState.thirdPartyWidgetSupport
+                            },
+                            trailingContent = {
+                                Switch(
+                                    checked = currentSettingsState.perProjectWordWrap,
+                                    onCheckedChange = {
+                                        updateSettingsWithSave(
+                                            currentSettingsState.copy(perProjectWordWrap = it)
+                                        )
+                                    }
                                 )
-                            )
-                        }
-                    )
+                            },
+                            onClick = {
+                                updateSettingsWithSave(
+                                    currentSettingsState.copy(
+                                        perProjectWordWrap = !currentSettingsState.perProjectWordWrap
+                                    )
+                                )
+                            }
+                        )
 
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 4.dp),
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
+                        )
+
+                        SettingsListItem(
+                            title = stringResource(R.string.settings_hex_color_highlight),
+                            subtitle = stringResource(R.string.settings_hex_color_highlight_desc),
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Filled.ColorLens,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            trailingContent = {
+                                Switch(
+                                    checked = currentSettingsState.hexColorHighlightEnabled,
+                                    onCheckedChange = {
+                                        updateSettingsWithSave(currentSettingsState.copy(hexColorHighlightEnabled = it))
+                                    }
+                                )
+                            },
+                            onClick = {
+                                updateSettingsWithSave(currentSettingsState.copy(hexColorHighlightEnabled = !currentSettingsState.hexColorHighlightEnabled))
+                            }
+                        )
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 4.dp),
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
+                        )
+
+                        SettingsListItem(
+                            title = stringResource(R.string.settings_long_press_select_line),
+                            subtitle = stringResource(R.string.settings_long_press_select_line_desc),
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Filled.Highlight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            trailingContent = {
+                                Switch(
+                                    checked = currentSettingsState.longPressSelectLine,
+                                    onCheckedChange = {
+                                        updateSettingsWithSave(
+                                            currentSettingsState.copy(longPressSelectLine = it)
+                                        )
+                                    }
+                                )
+                            },
+                            onClick = {
+                                updateSettingsWithSave(currentSettingsState.copy(longPressSelectLine = !currentSettingsState.longPressSelectLine))
+                            }
+                        )
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 4.dp),
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
+                        )
+
+                        SettingsListItem(
+                            title = stringResource(R.string.settings_symbol_auto_pair),
+                            subtitle = stringResource(R.string.settings_symbol_auto_pair_desc),
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Filled.Code,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            trailingContent = {
+                                Switch(
+                                    checked = currentSettingsState.symbolAutoPair,
+                                    onCheckedChange = {
+                                        updateSettingsWithSave(
+                                            currentSettingsState.copy(symbolAutoPair = it)
+                                        )
+                                    }
+                                )
+                            },
+                            onClick = {
+                                updateSettingsWithSave(currentSettingsState.copy(symbolAutoPair = !currentSettingsState.symbolAutoPair))
+                            }
+                        )
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 4.dp),
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
+                        )
+
+                        SettingsListItem(
+                            title = stringResource(R.string.settings_third_party_widget),
+                            subtitle = stringResource(R.string.settings_third_party_widget_desc),
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Filled.Extension,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            trailingContent = {
+                                Switch(
+                                    checked = currentSettingsState.thirdPartyWidgetSupport,
+                                    onCheckedChange = {
+                                        updateSettingsWithSave(
+                                            currentSettingsState.copy(thirdPartyWidgetSupport = it)
+                                        )
+                                    }
+                                )
+                            },
+                            onClick = {
+                                updateSettingsWithSave(
+                                    currentSettingsState.copy(
+                                        thirdPartyWidgetSupport = !currentSettingsState.thirdPartyWidgetSupport
+                                    )
+                                )
+                            }
+                        )
+
+                        }
                     }
-                }
             }
 
             item {
@@ -1736,6 +1737,7 @@ fun SettingsScreen(
                 CrashLogCard(toast = toast)
             }
         }
+    }
 
     // 自定义签名文件选择
     if (showSignPicker) {
