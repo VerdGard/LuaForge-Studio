@@ -394,9 +394,17 @@ end
 
 fd_list.onItemClick = function(l, v, p, i)
   fd_dlg.dismiss()
-  local fd = tostring(v.Text)
-  if string.find(fd, " = ") then
-    fd = fd:gsub("% = .*", "")
+
+  -- 按**位置**取属性名,不再从行文本里解析。
+  --
+  -- 1.7.1 起属性行变成两行(`key = value` + 中文说明),而且说明里可能
+  -- 本身就含 " = " 或中文括号 —— 再按 " 之类字符去截取必然出错。
+  -- `method.getCurr` 会把每一行对应的纯键名写进 `method.attrKeys`,
+  -- 位置与列表一一对应。
+  local fd = method.attrKeys[p + 1]
+  if fd == nil then
+    Luadiv.warn("属性面板行号越界: " .. tostring(p))
+    return
   end
 
   local candidates = checks[fd]

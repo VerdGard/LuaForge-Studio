@@ -18,7 +18,6 @@
     <string name="more">More</string>
     <string name="create_project">Create project</string>
     <string name="import_source">Import source</string>
-    <string name="share">Share</string>
     <string name="pin">Pin</string>
     <string name="unpin">Unpin</string>
     <string name="overwrite">Overwrite</string>
@@ -27,8 +26,6 @@
 
     <!-- Project related -->
     <string name="project_deleted">Project deleted: %s</string>
-    <string name="share_failed_cannot_compress">Share failed, cannot compress project</string>
-    <string name="preparing_share">Preparing to share project…</string>
     <string name="no_projects">No projects</string>
     <string name="create_first_project">Tap the button below to create your first project</string>
     <string name="modified_time">Modified: %s</string>
@@ -64,8 +61,6 @@
 
     <!-- Search placeholder -->
     <string name="search_placeholder">Search projects…</string>
-    <string name="share_project">Share project</string>
-
     <!-- Content Descriptions -->
     <string name="cd_logo">Logo</string>
     <string name="cd_menu">Open menu</string>
@@ -98,6 +93,8 @@
 
     <!-- Card titles -->
     <string name="settings_theme_appearance">Theme &amp; Appearance</string>
+    <string name="settings_language_feedback">Language &amp; feedback</string>
+    <string name="settings_syntax_colors">Syntax colors</string>
     <string name="settings_app_icon">App Icon</string>
     <string name="settings_editor_config">Editor Configuration</string>
     <string name="settings_notification_toast">Notifications &amp; Toasts</string>
@@ -576,6 +573,11 @@
     <string name="settings_mcp_endpoint_local">Local</string>
     <string name="settings_mcp_endpoint_lan">LAN</string>
     <string name="settings_mcp_address_copied">Address copied</string>
+
+    <string name="settings_mcp_client_config">Client configuration</string>
+    <string name="settings_mcp_client_config_desc">Copy the JSON below into your MCP client config to connect (loopback only)</string>
+    <string name="settings_mcp_config_copied">Configuration copied</string>
+    <string name="settings_mcp_config_not_running">Service is not running; start it to copy the config</string>
 
     <string name="code_editor_build_dialog_title">Build Project</string>
     <string name="code_editor_build_type">Build type</string>

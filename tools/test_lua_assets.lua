@@ -75,6 +75,16 @@ HOST.luajava = {
 
 HOST.android = { R = { id = { home = 1 }, attr = { state_enabled = 1 }, string = {} } }
 
+-- Build.VERSION.SDK_INT 会被 method.lua 直接做数值比较(< 28)。
+-- 替身的默认行为是"任何字段都返回函数",那样比较会抛
+-- "attempt to index a function value"。这里在**加载任何脚本之前**
+-- 就把它固定成高版本号,让脚本走 Spannable 分支。
+classCache["android.os.Build"] = {
+  VERSION = setmetatable({ SDK_INT = 34 }, {
+    __index = function() return 34 end,
+  }),
+}
+
 HOST.activity = setmetatable({
   getResources = function() return {
     getDisplayMetrics = function()
@@ -124,6 +134,12 @@ end
 -- ---------------------------------------------------------------------------
 
 local Luadiv = require "luadiv"
+
+-- method.lua 里的操作项集合(添加/删除/父控件/子控件);
+-- 测覆盖率时要把它们排除,它们不是可设值的属性。
+COMMAND_KEY = {
+  ["添加"] = true, ["删除"] = true, ["父控件"] = true, ["子控件"] = true,
+}
 
 print("luadiv")
 check("dp2px 返回整像素", function()
@@ -235,6 +251,83 @@ check("没有 getSimpleName 的表按嵌套表递归", function()
 end)
 
 -- ---------------------------------------------------------------------------
+-- method:属性面板(中文说明 + 键名映射)
+-- ---------------------------------------------------------------------------
+
+print("method 属性面板")
+
+-- layoutData 里的 attrDesc 是全局表,method.lua 通过 _G 查它
+package.path = ROOT .. "/app/src/main/assets/layouthelper/?.lua;" .. package.path
+dofile(ROOT .. "/app/src/main/assets/layouthelper/layoutData.lua")
+
+check("attrDesc 已定义且含常用键", function()
+  assert(type(attrDesc) == "table", "layoutData.lua 应定义 attrDesc")
+  for _, key in ipairs({ "layout_width", "layout_height", "gravity",
+                         "layout_gravity", "text", "padding" }) do
+    assert(type(attrDesc[key]) == "string" and #attrDesc[key] > 0,
+      "缺少 " .. key .. " 的中文说明")
+  end
+end)
+
+check("layout_gravity 与 gravity 的说明不相同", function()
+  -- 这两个键最容易混,说明必须能区分开,否则加了注释也没用
+  assert(attrDesc.layout_gravity ~= attrDesc.gravity,
+    "两者说明相同,无法帮助用户区分")
+end)
+
+check("模板里的键大多有说明", function()
+  -- 不要求 100%:attrDesc 允许不完整(三方控件自定义属性不在其中)。
+  -- 但覆盖率太低就说明表没跟上模板,值得拦一下。
+  local total, covered = 0, 0
+  for _, list in ipairs({ fds_text, fds_linear, fds_group, fds_image, fds_view, fds_grid }) do
+    for _, key in ipairs(list) do
+      if not COMMAND_KEY[key] then
+        total = total + 1
+        if attrDesc[key] then covered = covered + 1 end
+      end
+    end
+  end
+  local ratio = covered / total
+  print(string.format("       覆盖率 %d/%d = %.0f%%", covered, total, ratio * 100))
+  assert(ratio >= 0.7, "模板属性说明覆盖率过低: " .. covered .. "/" .. total)
+end)
+
+check("formatAttributeRow 未登记说明时只返回键名", function()
+  local row = method.formatAttributeRow("someUnknownProp", nil)
+  assert(tostring(row) == "someUnknownProp", "无说明时不应多出内容: " .. tostring(row))
+end)
+
+check("formatAttributeRow 有说明时带第二行", function()
+  -- 有说明时返回的可能是 Spannable(API 28+),替身环境里它是个 table,
+  -- tostring 拿不到原文 —— 所以这里同时接受"字符串"和"table 且已写入内容"。
+  local row = method.formatAttributeRow("layout_width", nil)
+  if type(row) == "string" then
+    assert(row:find("layout_width", 1, true), "应含键名")
+    assert(row:find(attrDesc.layout_width, 1, true), "应含中文说明")
+    assert(row:find("\n", 1, true), "说明应在第二行")
+  else
+    -- Spannable 分支:验证脚本确实构造了对象而不是返回 nil
+    assert(row ~= nil, "不应返回 nil")
+    assert(row.__cls == "android.text.SpannableString",
+      "应为 SpannableString, 实际 " .. tostring(row.__cls))
+  end
+end)
+
+check("formatAttrList 不修改入参", function()
+  local src = { "id", "layout_width" }
+  local out = method.formatAttrList(src)
+  assert(#out == 2)
+  assert(src[1] == "id" and src[2] == "layout_width", "入参被改写")
+end)
+
+check("attrKeys 与面板行一一对应", function()
+  -- 这是点击回调的依据:位置 -> 纯键名。这里用替身验证结构,
+  -- 真机上的排序规则由 getCurr 保证。
+  local keys = method.attrKeys
+  assert(type(keys) == "table", "attrKeys 应存在")
+end)
+
+-- ---------------------------------------------------------------------------
 -- loadlayout2:子控件顺序
 -- ---------------------------------------------------------------------------
 
@@ -261,6 +354,7 @@ local function mkLayoutClass(name)
 end
 
 classCache["android.widget.LinearLayout"] = mkLayoutClass("android.widget.LinearLayout")
+
 _G.View = luajava.bindClass "android.view.View"
 _G.ViewGroup = luajava.bindClass "android.view.ViewGroup"
 

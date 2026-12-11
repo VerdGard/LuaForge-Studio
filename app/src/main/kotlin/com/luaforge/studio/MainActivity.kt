@@ -55,7 +55,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import androidx.core.content.getSystemService
 import androidx.core.os.LocaleListCompat
 import androidx.core.view.WindowCompat
@@ -87,13 +86,10 @@ import com.luaforge.studio.utils.SettingsFile
 import io.github.tarifchakder.ktoast.ToastData
 import io.github.tarifchakder.ktoast.ToastHost
 import java.io.File
-import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
-import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.*
 
 // 屏幕枚举
@@ -450,70 +446,6 @@ fun MainScreen(
         }
     }
 
-    // 压缩目录的辅助函数
-    suspend fun zipDirectory(sourceDir: File, targetZip: File) {
-        withContext(Dispatchers.IO) {
-            ZipOutputStream(FileOutputStream(targetZip)).use { zos ->
-                sourceDir.walkTopDown().forEach { file ->
-                    if (file.isFile) {
-                        val relativePath = file.relativeTo(sourceDir).path
-                        val entry = ZipEntry(relativePath)
-                        zos.putNextEntry(entry)
-                        file.inputStream().use { input ->
-                            input.copyTo(zos)
-                        }
-                        zos.closeEntry()
-                    }
-                }
-            }
-        }
-    }
-
-    // 分享项目函数
-    fun shareProject(project: ProjectItem) {
-        scope.launch {
-            showToast(context.getString(R.string.preparing_share))
-            val zipFile = withContext(Dispatchers.IO) {
-                try {
-                    // 创建临时缓存目录（内部目录名可保留硬编码）
-                    val cacheDir = File(context.cacheDir, "shared_projects")
-                    cacheDir.mkdirs()
-
-                    // 生成唯一的 ZIP 文件名
-                    val timestamp = System.currentTimeMillis()
-                    val zipFileName = "${project.name}_${timestamp}.zip"
-                    val zipFile = File(cacheDir, zipFileName)
-
-                    // 压缩项目目录
-                    zipDirectory(File(project.path), zipFile)
-
-                    zipFile
-                } catch (e: Exception) {
-                    LogCatcher.e("MainScreen", "压缩项目失败", e)
-                    null
-                }
-            }
-
-            if (zipFile != null && zipFile.exists()) {
-                val uri = FileProvider.getUriForFile(
-                    context,
-                    "${context.packageName}.fileprovider",
-                    zipFile
-                )
-
-                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "application/zip"
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-
-                context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.share_project)))
-            } else {
-                showToast(context.getString(R.string.share_failed_cannot_compress))
-            }
-        }
-    }
-
     // 更新排序并保存
     fun updateSortOrder(newOrder: SortOrder) {
         val newSettings = currentSettings.copy(sortOrder = newOrder)
@@ -678,6 +610,17 @@ fun MainScreen(
                         modifier = Modifier.padding(vertical = 4.dp)
                     )
 
+                    DrawerNavItem(
+                        type = MainContentType.MCP,
+                        label = stringResource(R.string.settings_mcp),
+                        icon = Icons.Filled.Hub,
+                        current = currentContentType,
+                        onSelect = {
+                            currentContentType = it
+                            scope.launch { drawerState.close() }
+                        }
+                    )
+
                     NavigationDrawerItem(
                         label = {
                             Text(stringResource(R.string.settings), fontWeight = FontWeight.Medium)
@@ -707,17 +650,6 @@ fun MainScreen(
                         ),
                         shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.padding(vertical = 4.dp)
-                    )
-
-                    DrawerNavItem(
-                        type = MainContentType.MCP,
-                        label = stringResource(R.string.settings_mcp),
-                        icon = Icons.Filled.Hub,
-                        current = currentContentType,
-                        onSelect = {
-                            currentContentType = it
-                            scope.launch { drawerState.close() }
-                        }
                     )
 
                     NavigationDrawerItem(
@@ -1038,7 +970,6 @@ fun MainScreen(
                                                 deleteProjectPath = project.path
                                                 showDeleteDialog = true
                                             },
-                                            onShareClick = { shareProject(project) },
                                             onClick = { onNavigateToEditor(project) },
                                             modifier = Modifier.animateItem() // 排序时的移动动画
                                         )
@@ -1263,7 +1194,6 @@ fun ProjectCard(
     isPendingDeletion: Boolean,
     onTogglePinned: () -> Unit,
     onDeleteClick: () -> Unit,
-    onShareClick: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1479,20 +1409,6 @@ fun ProjectCard(
                                     leadingIcon = {
                                         Icon(
                                             if (isPinned) Icons.Filled.Clear else Icons.Filled.Star,
-                                            contentDescription = null
-                                        )
-                                    }
-                                )
-
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.share)) },
-                                    onClick = {
-                                        showMenu = false
-                                        onShareClick()
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            Icons.Filled.Share,
                                             contentDescription = null
                                         )
                                     }

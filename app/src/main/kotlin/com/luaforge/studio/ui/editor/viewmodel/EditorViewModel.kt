@@ -189,19 +189,53 @@ class EditorViewModel : ViewModel(), CompletionDataManager.OnCompletionDataListe
 
     // 布局助手返回
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    /**
+     * 布局助手返回后,把编辑结果写回磁盘并**原地**刷新编辑器。
+     *
+     * ## 为什么不再"关掉再重开"
+     *
+     * 原实现是 `closeFile(index)` + `openFile(file)` 走一遍完整的打开流程。
+     * 那条路径会做这些事,而且都在主线程上串起来:
+     *
+     *   1. `closeFile` 里 `editorInstances.remove(it)?.release()` ——
+     *      **销毁整个 sora 编辑器实例**,释放文本缓冲与增量分析器;
+     *   2. `openFileInternal` 重新 `readText` 整个文件(磁盘 I/O);
+     *   3. 新建 `CodeEditorState`,重新触发 Lua 增量语法分析;
+     *   4. `editorInstances` 为空 → Compose 侧重建编辑器 View,
+     *      字体度量、行布局、滚动位置全部重算;
+     *   5. `stateManager.addOrUpdateFileToCurrentProject` 再写一次项目状态。
+     *
+     * 表现就是"从布局助手返回后卡一下,tab 标签也闪一下"。
+     * 而实际需要同步的只有一件事:**这段文本变了**。
+     *
+     * ## 现在的做法
+     *
+     * 磁盘照样原子写(与 MCP 写入、外部写入互斥),然后直接在已有的
+     * `CodeEditorState` 上 `onContentLoaded`,再把新文本推给活着的编辑器实例。
+     * 编辑器实例、增量分析缓存、滚动位置、tab 顺序全部保留。
+     *
+     * 写盘仍在 IO 线程、UI 变更回主线程 —— 大文件写盘不会卡帧。
+     */
     fun replaceCurrentFileContent(newContent: String) {
         val state = activeFileState ?: return
-        val filePath = state.file.absolutePath
-        val currentIndex = activeFileIndex
         val file = state.file
-        // 这里由 ActivityResult 回调直接调用,也就是**主线程**。
-        // 原实现同步阻塞写盘,文件稍大就会卡住一帧甚至更多;
-        // 现在整体挪到 IO 线程,写盘完成后回主线程重开文件。
+        val filePath = file.absolutePath
+        val index = activeFileIndex
+
+        // 内容与当前缓冲区完全一致时直接返回:布局助手"打开又原样取消"
+        // 也会走到这里,没必要写盘、也没必要触碰编辑器状态。
+        if (state.content == newContent && !state.isModified) {
+            LogCatcher.i("EditorViewModel", "布局助手返回,内容无变化: $filePath")
+            return
+        }
+
         viewModelScope.launch(KotlinDispatchers.IO) {
+            var saved = false
             try {
                 if (file.exists() && file.canWrite()) {
-                    // 原子写 + 项目级锁:与协同落盘/MCP 写入互斥,避免半截文件
+                    // 原子写 + 项目级锁:与 MCP 写入/外部写入互斥,避免半截文件
                     ProjectFileIO.writeTextAtomic(file, newContent, projectLockFor(file))
+                    saved = true
                     LogCatcher.i("EditorViewModel", "布局助手返回,已保存文件: $filePath")
                 } else {
                     LogCatcher.w("EditorViewModel", "文件不可写,无法保存: $filePath")
@@ -209,13 +243,38 @@ class EditorViewModel : ViewModel(), CompletionDataManager.OnCompletionDataListe
             } catch (e: Exception) {
                 LogCatcher.e("EditorViewModel", "布局助手返回保存文件失败: ${file.name}", e)
             }
-            closeFile(currentIndex)
+
             withContext(KotlinDispatchers.Main) {
-                openFile(file)
-                getActiveEditor()?.let { editor ->
-                    editor.post { editor.setSelection(0, 0) }
+                // 索引可能已变(用户在等待期间切了 tab),按路径重新定位
+                val currentIndex = openFiles.indexOfFirst { it.file.absolutePath == filePath }
+                val target = if (currentIndex >= 0) openFiles[currentIndex] else state
+
+                // 盘中写成功才同步缓冲区;写失败时保留用户原本看到的内容,
+                // 否则会出现"界面显示 A、磁盘是 B"的静默不一致。
+                //
+                // `onContentLoaded` 会同时设置 content 与 savedContent,
+                // 因此 isModified 自动变回 false —— 不需要(也不能)单独赋值。
+                if (saved) {
+                    target.onContentLoaded(newContent)
                 }
-                LogCatcher.i("EditorViewModel", "布局助手返回:文件已重新打开,状态完全重置")
+
+                // 只推送文本,不重建编辑器:
+                // editorInstances 里若没有实例,说明该 tab 没被展示过,
+                // 下次渲染时会从 state.content 初始化,不需要额外处理。
+                editorInstances[filePath]?.let { editor ->
+                    if (editor.text.toString() != target.content) {
+                        editor.setText(target.content)
+                    }
+                    editor.postInvalidate()
+                }
+
+                // 保持当前 tab 不变;若用户在等待期间切走了,不强行抢回来
+                if (index >= 0 && currentIndex < 0) {
+                    // 文件被关掉了:按原语义重新打开一次(这是用户主动关闭的结果)
+                    openFile(file)
+                }
+
+                LogCatcher.i("EditorViewModel", "布局助手返回:编辑器已原地刷新,未重建")
             }
         }
     }

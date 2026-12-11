@@ -178,6 +178,85 @@ local function getSpannableString(key, str)
   return ok and spannable or text
 end
 
+--- 取该属性的中文说明;没有登记就返回 nil(面板上不显示副标题)。
+--
+-- `attrDesc` 定义在 `layoutData.lua`。查不到是正常情况 —— 三方控件自定义属性、
+-- 或新加进模板但还没补说明的键,都不该影响面板显示。
+local function attrDescription(key)
+  local desc = rawget(_G, "attrDesc")
+  if type(desc) ~= "table" then return nil end
+  local d = desc[key]
+  if type(d) ~= "string" or #d == 0 then return nil end
+  return d
+end
+
+--- 生成一行属性文本:`key = value` 第一行,中文说明作为第二行的小字。
+--
+-- ## 为什么要带说明
+--
+-- 属性面板是"`.aly` 里能写哪些键"的唯一入口,但键名本身不解释含义:
+-- `layout_gravity` 和 `gravity` 差在哪、`layout_weight` 只在 LinearLayout 有效、
+-- `match_parent` 与 `fill` 是否等价 —— 不查文档根本看不出来。
+-- 把一句话说明挂在行下,用户不必离开预览界面。
+--
+-- ## 为什么塞进同一个 TextView
+--
+-- 列表项是 `android.R.layout.simple_list_item_1`,只有一个 TextView,
+-- `ArrayListAdapter` 只会调它的 `setText`。要两行且字号/颜色不同,
+-- 只能靠 Spannable 在一段文本内做相对字号与前景色 —— 换自定义 Adapter
+-- 会把 `fd_list` 的点击回调、`getItem` 取值一整套都推翻。
+--
+-- @param key string 属性名
+-- @param value any|nil 当前值;nil 表示该属性尚未设置
+local function formatAttributeRow(key, value)
+  local head
+  if value == nil then
+    head = tostring(key)
+  else
+    head = getSpannableString(key, value)
+  end
+
+  local desc = attrDescription(key)
+  if desc == nil then return head end
+
+  local text = tostring(head) .. "\n" .. desc
+  if bindClass("android.os.Build").VERSION.SDK_INT < 28 then
+    -- 旧版本没有稳定的 UTF-8 下标 Span 支持,退回"两行纯文本"
+    return text
+  end
+
+  local ok, spannable = pcall(function()
+    local SpannableString = bindClass "android.text.SpannableString"
+    local ForegroundColorSpan = bindClass "android.text.style.ForegroundColorSpan"
+    local RelativeSizeSpan = bindClass "android.text.style.RelativeSizeSpan"
+    local Spanned = bindClass "android.text.Spanned"
+
+    local s = SpannableString(text)
+    local headLen = utf8.len(tostring(head))
+    local start = headLen + 2          -- 跳过换行符
+    local finish = utf8.len(text)
+
+    s.setSpan(RelativeSizeSpan(0.82), start, finish, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    s.setSpan(
+      ForegroundColorSpan(Luadiv.themeColor("colorOnSurfaceVariant", 0xFF888888)),
+      start, finish, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    return s
+  end)
+  return ok and spannable or text
+end
+
+--- 单行格式化(导出供测试与外部复用)。
+_M.formatAttributeRow = formatAttributeRow
+
+--- 把纯键名列表转成带中文说明的显示列表(不修改入参)。
+function _M.formatAttrList(list)
+  local out = {}
+  for i = 1, #list do
+    out[i] = formatAttributeRow(list[i], nil)
+  end
+  return out
+end
+
 local function isView(v, list)
   for _, cls in ipairs(list) do
     if luajava.instanceof(v, cls) then
@@ -207,74 +286,144 @@ function _M.adapter(id, list)
   id.setAdapter(ArrayListAdapter(activity, String(list)))
 end
 
+--- 面板顶部的操作项(不是属性,点了执行动作)。
+--
+-- 这些项没有"值"也不该带说明,单独识别出来才能保证它们始终排在最前 ——
+-- 原实现靠 `insertAt = 4` 这个硬编码位置来对齐,一旦模板里操作项数量变化
+-- (GridLayout 有 4 个、TextView 只有 2 个)就会错位。
+local COMMAND_ITEMS = {
+  ["添加"] = true, ["删除"] = true, ["父控件"] = true, ["子控件"] = true,
+}
+
+--- 当前属性面板上每一行对应的**纯属性名**(与列表位置一一对应)。
+--
+-- ## 为什么需要这张表
+--
+-- 属性行现在可能是两行文本(`key = value` + 中文说明),从屏幕上"读回键名"
+-- 已经不可靠:说明里含中文、" = " 也可能出现在说明中。所以点击回调改为
+-- 按**位置**来查这张表,不再解析文本。
+--
+-- 顺带解决了另一个老问题:原实现用 `key = v.Text` 再 `gsub("% = .*","")`,
+-- 一旦某个属性值本身含 " = "(比如 text = "a = b"),键名会被截错。
+_M.attrKeys = {}
+
 --- 把某个 View 设为当前选中,并按控件类型刷新属性面板内容。
 --
--- 面板内容 = 该类型的"常用属性模板" + 该控件实际已有的属性
--- + 表格里其它未登记属性。已有值的行前面带 `key = value`(主题色高亮),
--- 方便一眼看出哪些属性设过。
+-- 面板内容 = 该类型的常用属性模板 + 父容器带来的额外属性 + 该控件实际写过的属性。
+--
+-- ## 排序规则(1.7.1 调整)
+--
+--   操作项(添加/删除/) → 已设置的属性(有值的排前面,`id` 最靠前)
+--   → 尚未设置的模板属性 → 其它未登记属性(按名排序)
+--
+-- 原实现是把已设置的属性逐条 `remove` 再 `insert` 到固定下标 4 处。
+-- 那种写法有两个问题:
+--
+--  1. **位置会错**。`insertAt` 依赖"第 4 行是 id"这个隐含前提,
+--     而 GridLayout 模板有 4 个操作项、TextView 只有 2 个,id 根本不在第 4 行;
+--  2. **反复重排**。每次 `remove`/`insert` 都会触发一次 `notifyDataSetChanged`
+--     与列表重排,属性多的控件(如 TextView 有 30 多个键)要重排几十次。
 function getCurr(v)
   curr = v.Tag
   currView = v
   fd_title.setText(tostring(v.Class.getSimpleName()))
 
+  -- 1) 选模板
+  local template
   if isInstance(v, GridLayout) then
-    _M.adapter(fd_list, fds_grid)
+    template = fds_grid
   elseif isView(v, LINEARLAYOUT_COMPAT) then
-    _M.adapter(fd_list, fds_linear)
+    template = fds_linear
   elseif isView(v, CAN_HAVE_CHILDREN) then
-    _M.adapter(fd_list, fds_group)
+    template = fds_group
   elseif isView(v, TEXTVIEW_COMPAT) then
-    _M.adapter(fd_list, fds_text)
+    template = fds_text
   elseif isView(v, IMAGEVIEW_COMPAT) then
-    _M.adapter(fd_list, fds_image)
+    template = fds_image
   else
-    _M.adapter(fd_list, fds_view)
+    template = fds_view
   end
 
-  -- 父容器类型决定的额外属性
-  local adapter = fd_list.getAdapter()
+  -- 2) 父容器带来的额外属性
   local parent = v.Parent
+  local parentExtras = {}
   if isInstance(parent, LinearLayout) then
-    adapter.add("layout_weight")
+    parentExtras[1] = "layout_weight"
   elseif isInstance(parent, AbsoluteLayout) then
-    adapter.insert(5, "layout_x")
-    adapter.insert(6, "layout_y")
+    parentExtras[1] = "layout_x"
+    parentExtras[2] = "layout_y"
   elseif isInstance(parent, RelativeLayout) then
     for _, name in ipairs(relative) do
-      adapter.add(name)
+      parentExtras[#parentExtras + 1] = name
     end
   end
 
-  -- 把"已设过的属性"与"模板里还没列的属性"合并进面板。
-  --
-  -- `table.clone` 是本项目 Lua 方言的深拷贝;这里只需要浅拷贝 + 过滤数字键,
-  -- 用标准写法即可,不必依赖方言。
-  local unknowns = {}
-  for k, val in pairs(curr) do
-    if not tonumber(k) then
-      unknowns[k] = val
-    end
+  -- 3) 合并成有序去重的键集合
+  local seen = {}
+  local order = {}
+  local function push(key)
+    if type(key) ~= "string" or seen[key] then return end
+    seen[key] = true
+    order[#order + 1] = key
   end
 
-  -- 已设过的属性:从模板里摘掉,再插到 `id` 那一行的位置(便于对照)
-  local insertAt = 4
-  for idx = adapter.getCount() - 1, 0, -1 do
-    local key = adapter.getItem(idx)
-    if key == "id" then insertAt = idx end
-    if curr[key] ~= nil then
-      adapter.remove(idx)
-      adapter.insert(insertAt, getSpannableString(key, curr[key]))
-      unknowns[key] = nil
+  local commands = {}
+  for _, key in ipairs(template) do
+    if COMMAND_ITEMS[key] then
+      commands[#commands + 1] = key
+    else
+      push(key)
     end
   end
+  for _, key in ipairs(parentExtras) do push(key) end
 
-  -- 剩下的自动登记(排序后插入,否则面板顺序每次都不一样)
+  -- 控件自己写过的属性(数字下标是子控件,不算属性)
   local extraKeys = {}
-  for k in pairs(unknowns) do extraKeys[#extraKeys + 1] = tostring(k) end
-  table.sort(extraKeys)
-  for _, k in ipairs(extraKeys) do
-    adapter.insert(insertAt, getSpannableString(k, unknowns[k]))
+  for k in pairs(curr) do
+    if type(k) == "string" and not seen[k] then
+      extraKeys[#extraKeys + 1] = k
+    end
   end
+  table.sort(extraKeys)
+  for _, key in ipairs(extraKeys) do push(key) end
+
+  -- 4) 已设置的排前面(id 最靠前),未设置的按原顺序跟在后面
+  local setKeys, unsetKeys = {}, {}
+  for _, key in ipairs(order) do
+    if curr[key] ~= nil then
+      setKeys[#setKeys + 1] = key
+    else
+      unsetKeys[#unsetKeys + 1] = key
+    end
+  end
+
+  local idIndex
+  for i, key in ipairs(setKeys) do
+    if key == "id" then idIndex = i break end
+  end
+  if idIndex and idIndex > 1 then
+    table.remove(setKeys, idIndex)
+    table.insert(setKeys, 1, "id")
+  end
+
+  -- 5) 一次性生成最终列表:操作项 + 已设置 + 未设置
+  local keys, rows = {}, {}
+  for _, key in ipairs(commands) do
+    keys[#keys + 1] = key
+    rows[#rows + 1] = key
+  end
+  for _, key in ipairs(setKeys) do
+    keys[#keys + 1] = key
+    rows[#rows + 1] = formatAttributeRow(key, curr[key])
+  end
+  for _, key in ipairs(unsetKeys) do
+    keys[#keys + 1] = key
+    rows[#rows + 1] = formatAttributeRow(key, nil)
+  end
+
+  _M.attrKeys = keys
+  -- 只调一次 setAdapter:原实现逐条 insert/remove 会触发几十次列表重排
+  _M.adapter(fd_list, rows)
 
   fd_dlg.show()
 end

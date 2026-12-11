@@ -212,14 +212,13 @@ fun SettingsScreen(
 ) {
     val settingsManager = SettingsManager
 
-    var appIconExpanded by remember { mutableStateOf(false) }
-
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
     val currentSettingsState = settingsManager.currentSettings
 
     var appearanceExpanded by remember { mutableStateOf(false) }
+    var languageExpanded by remember { mutableStateOf(false) }
     var editorConfigExpanded by remember { mutableStateOf(false) }
     var buildSignExpanded by remember { mutableStateOf(false) }
     var showSignPicker by remember { mutableStateOf(false) }
@@ -470,50 +469,6 @@ fun SettingsScreen(
                         )
                     }
                     
-HorizontalDivider(
-    modifier = Modifier.padding(vertical = 4.dp),
-    thickness = 0.5.dp,
-    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
-)
-
-Column(
-    modifier = Modifier.fillMaxWidth(),
-    verticalArrangement = Arrangement.spacedBy(12.dp)
-) {
-    Text(
-        text = stringResource(R.string.settings_app_language),
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.Medium,
-        color = MaterialTheme.colorScheme.onSurface
-    )
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        FilterChip(
-        selected = currentSettingsState.languageTag == "zh",
-        onClick = {
-            SettingsManager.setAppLanguage(context, "zh")
-        },
-        label = { Text(stringResource(R.string.language_chinese)) }
-    )
-    
-    FilterChip(
-        selected = currentSettingsState.languageTag == "en",
-        onClick = {
-            SettingsManager.setAppLanguage(context, "en")
-        },
-        label = { Text(stringResource(R.string.language_english)) }
-    )
-    }
-}
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 4.dp),
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
-                    )
 
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -575,6 +530,88 @@ Column(
                             }
                         }
 
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 4.dp),
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
+                        )
+
+                        Text(
+                            text = stringResource(R.string.settings_app_icon),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+
+                        Text(
+                            text = stringResource(R.string.settings_select_app_icon),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        val currentIcon = remember {
+                            IconManager.getCurrentIcon(context)
+                        }
+
+                        AppIconGrid(
+                            selectedIcon = currentIcon,
+                            onIconSelected = { newIcon: IconManager.AppIcon ->
+                                scope.launch {
+                                    try {
+                                        IconManager.switchAppIcon(context, newIcon)
+
+                                        val newSettings = currentSettings.copy(
+                                            selectedAppIcon = newIcon
+                                        )
+                                        SettingsManager.updateSettings(newSettings)
+                                        SettingsManager.saveSettings(context)
+                                        onSettingsChanged(newSettings)
+
+                                        toast.showToast(context.getString(R.string.settings_icon_restart_to_effect))
+                                    } catch (e: Exception) {
+                                        toast.showToast(context.getString(R.string.settings_icon_switch_failed, e.message ?: ""))
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+
+            item {
+                SettingsCardGroup(
+                    title = stringResource(R.string.settings_language_feedback),
+                    icon = Icons.Filled.Translate,
+                    initiallyExpanded = languageExpanded,
+                    onExpandedChange = { languageExpanded = it }
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_app_language),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = currentSettingsState.languageTag == "zh",
+                                onClick = { SettingsManager.setAppLanguage(context, "zh") },
+                                label = { Text(stringResource(R.string.language_chinese)) }
+                            )
+                            FilterChip(
+                                selected = currentSettingsState.languageTag == "en",
+                                onClick = { SettingsManager.setAppLanguage(context, "en") },
+                                label = { Text(stringResource(R.string.language_english)) }
+                            )
+                        }
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                             thickness = 0.5.dp,
@@ -643,53 +680,6 @@ Column(
                     }
                 }
             }
-
-            item {
-                SettingsCardGroup(
-                    title = stringResource(R.string.settings_app_icon),
-                    icon = Icons.Filled.Apps,
-                    initiallyExpanded = appIconExpanded,
-                    onExpandedChange = { appIconExpanded = it }
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_select_app_icon),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        val currentIcon = remember {
-                            IconManager.getCurrentIcon(context)
-                        }
-
-                        AppIconGrid(
-                            selectedIcon = currentIcon,
-                            onIconSelected = { newIcon: IconManager.AppIcon ->
-                                scope.launch {
-                                    try {
-                                        IconManager.switchAppIcon(context, newIcon)
-
-                                        val newSettings = currentSettings.copy(
-                                            selectedAppIcon = newIcon
-                                        )
-                                        SettingsManager.updateSettings(newSettings)
-                                        SettingsManager.saveSettings(context)
-                                        onSettingsChanged(newSettings)
-
-                                        toast.showToast(context.getString(R.string.settings_icon_restart_to_effect))
-                                    } catch (e: Exception) {
-                                        toast.showToast(context.getString(R.string.settings_icon_switch_failed, e.message ?: ""))
-                                    }
-                                }
-                            }
-                        )
-                    }
-                }
-            }
-
             item {
                 SettingsCardGroup(
                     title = stringResource(R.string.settings_editor_config),
@@ -1067,6 +1057,21 @@ Column(
                         }
                     )
 
+                    }
+                }
+            }
+
+            item {
+                SettingsCardGroup(
+                    title = stringResource(R.string.settings_syntax_colors),
+                    icon = Icons.Filled.Palette,
+                    initiallyExpanded = syntaxColorExpanded,
+                    onExpandedChange = { syntaxColorExpanded = it }
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                     HorizontalDivider(
                         modifier = Modifier.padding(vertical = 4.dp),
                         thickness = 0.5.dp,
@@ -1428,7 +1433,7 @@ Column(
                             Text(stringResource(R.string.settings_reset_default_colors))
                         }
                     }
-
+                }
                 }
             }
 
@@ -1731,7 +1736,6 @@ Column(
                 CrashLogCard(toast = toast)
             }
         }
-    }
 
     // 自定义签名文件选择
     if (showSignPicker) {

@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,9 +20,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Info
@@ -139,6 +142,14 @@ fun McpScreen(
     //
     // 关于滚动:调暗 + 禁点只作用在**控件容器**上,不能作用到 LazyColumn ——
     // 否则关闭状态就滑不动了。用户明确要求关闭时仍可上下滑动查看。
+    // 服务状态的唯一读取点。
+    //
+    // 原来是在「运行状态」那张卡的 item 内部 `val mcpStatus = McpManager.status`,
+    // 客户端配置卡也要用同一份状态,再读一次会出现"两张卡显示不同端口"的
+    // 竞态(两次读之间服务可能重启)。提到外面只读一次。
+    val mcpStatus = McpManager.status
+    val mcpStatusForConfig = remember(mcpStatus) { buildClientConfigJson(mcpStatus) }
+
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -487,7 +498,6 @@ fun McpScreen(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            val mcpStatus = McpManager.status
                             Text(
                                 text = if (mcpStatus.running) {
                                     stringResource(R.string.settings_mcp_status_running, mcpStatus.port)
@@ -543,6 +553,159 @@ fun McpScreen(
                         }
                     }
                 }
+            }
+
+            // ========== 卡片六:客户端配置(可直接复制的 JSON) ==========
+            // 用户配 MCP 客户端时要的是一段能整段粘进配置文件的 JSON,
+            // 逐个手动拼地址+端口+令牌很容易抄错(尤其是 32 位令牌)。
+            // 这里按当前服务状态生成,并给一个右上角的复制按钮。
+            //
+            // **只显示本机回环地址**:这段配置是给"跑在同一台设备上的客户端"
+            // 用的。写局域网 IP 的话,客户端换了网络环境就连不上,
+            // 而回环地址永远有效。局域网地址仍在上一张卡里单独列着。
+            if (mcpStatusForConfig != null) {
+                item {
+                    McpDisabledBlock(enabled = currentSettingsState.mcpEnabled) {
+                        SettingsCardGroup(
+                            title = stringResource(R.string.settings_mcp_client_config),
+                            icon = Icons.Filled.Code,
+                            collapsible = false
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                McpClientConfigBlock(
+                                    configText = mcpStatusForConfig,
+                                    enabled = currentSettingsState.mcpEnabled,
+                                    onCopy = {
+                                        copyToClipboard(
+                                            context,
+                                            "MCP Config",
+                                            mcpStatusForConfig
+                                        )
+                                        toast.showToast(
+                                            context.getString(R.string.settings_mcp_config_copied)
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 把 MCP 服务当前状态渲染成一段可直接粘贴的客户端配置 JSON。
+ *
+ * 形状与主流 MCP 客户端的 `mcpServers` 配置一致:
+ *
+ * ```json
+ * {
+ *   "mcpServers": {
+ *     "luaforge-studio": {
+ *       "type": "streamable-http",
+ *       "url": "http://127.0.0.1:9123/mcp",
+ *       "headers": { "Authorization": "Bearer <token>" }
+ *     }
+ *   }
+ * }
+ * ```
+ *
+ * ## 几个刻意的选择
+ *
+ * - **只用回环地址**:见调用处的注释。局域网地址对"同一台设备上的客户端"
+ *   是错的(换网络就失效),而回环始终有效。
+ * - **未启用令牌时省略 `headers`**:带一个空的 `Bearer ` 反而会让部分客户端
+ *   判定鉴权失败。
+ * - **手写 JSON 而不是引 org.json**:这几行结构固定,手写更好读、也不会
+ *   因序列化器的键顺序变化导致复制出来的文本每次都不同。
+ *
+ * @return 未运行时返回 null(调用方据此不渲染该卡片)
+ */
+private fun buildClientConfigJson(status: com.luaforge.studio.mcp.McpStatus): String? {
+    if (!status.running) return null
+    val port = status.port
+    val loopbackUrl = "http://127.0.0.1:$port/mcp"
+
+    return buildString {
+        appendLine("{")
+        appendLine("  \"mcpServers\": {")
+        appendLine("    \"luaforge-studio\": {")
+        appendLine("      \"type\": \"streamable-http\",")
+        if (status.token.isBlank()) {
+            appendLine("      \"url\": \"$loopbackUrl\"")
+        } else {
+            appendLine("      \"url\": \"$loopbackUrl\",")
+            appendLine("      \"headers\": { \"Authorization\": \"Bearer ${status.token}\" }")
+        }
+        appendLine("    }")
+        appendLine("  }")
+        append("}")
+    }
+}
+
+/**
+ * 配置 JSON 的展示框:等宽字体 + 横向滚动 + **右上角**复制按钮。
+ *
+ * ## 为什么不用普通 Text 直接展示
+ *
+ * 令牌有 32 位,拼上 URL 后单行很容易超出屏宽。直接 `Text` 会折行,
+ * 折行后的 JSON 复制出去仍是合法的(换行不影响解析),但**看起来**像被截断,
+ * 用户会怀疑复制漏了内容。所以给横向滚动,保持 JSON 的原始缩进形状。
+ *
+ * ## 为什么复制按钮悬浮在右上角而不是放底部一行
+ *
+ * 这块区域的唯一操作就是"复制",放在内容右上角与用户视线起点一致 ——
+ * 大段 JSON 会把底部按钮推到屏幕外。
+ */
+@Composable
+private fun McpClientConfigBlock(
+    configText: String,
+    enabled: Boolean,
+    onCopy: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            // 横向滚动:JSON 的缩进与长 URL 都不折行,复制出去与屏上一致
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // 右侧留出复制按钮的宽度,避免文字被按钮压住
+                    .padding(start = 12.dp, top = 34.dp, end = 12.dp, bottom = 12.dp)
+                    .horizontalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = configText,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            // 右上角复制按钮
+            IconButton(
+                onClick = onCopy,
+                enabled = enabled,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 2.dp, end = 2.dp)
+                    .size(32.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.ContentCopy,
+                    contentDescription = stringResource(R.string.settings_mcp_client_config),
+                    tint = if (enabled) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }

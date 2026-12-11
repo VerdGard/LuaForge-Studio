@@ -72,6 +72,145 @@ fds_view = {
   "CardElevation", "radius"
 }
 
+-- ===========================================================================
+-- 属性中文说明
+-- ===========================================================================
+-- 布局助手的属性面板是".aly 里能写哪些键"的唯一入口,但键名本身不解释
+-- 含义:`layout_gravity` 与 `gravity` 差在哪、`match_parent` 和 `fill` 是
+-- 不是一回事、`layout_weight` 只在 LinearLayout 里有效 —— 这些都要翻文档。
+--
+-- 这里给每个键配一句话说明,面板上以副标题形式显示。查不到说明的键
+-- (用户自己写的三方控件属性、或后来新增还没补的)保持原样,不显示副标题,
+-- 所以这份表**允许不完整**,不必与上面的 fds_* 表逐项对齐。
+--
+-- 写法约定:
+--   * 用中文,面向"想调个界面但不熟 Android 布局"的用户;
+--   * 一句话讲清"这个键控制什么",不抄 API 文档;
+--   * 同一含义的键合并描述(如 layout_marginLeft 系列)。
+--
+-- 键名大小写与 fds_* 里完全一致 —— 面板查表时按原键名匹配,
+-- 写成 "rotation" 查不到 "Rotation"。
+attrDesc = {
+  -- ---- 通用布局尺寸 ----
+  id = "控件 ID,布局加载后会成为同名全局变量",
+  layout_width = "宽度:match_parent 撑满父容器、wrap_content 按内容、也可写 100dp",
+  layout_height = "高度:match_parent 撑满父容器、wrap_content 按内容、也可写 100dp",
+  layout_gravity = "自己在父容器里的对齐方式",
+  layout_weight = "剩余空间的分配权重(仅 LinearLayout 有效)",
+  layout_margin = "四边外边距",
+  layout_marginLeft = "左外边距",
+  layout_marginTop = "上外边距",
+  layout_marginRight = "右外边距",
+  layout_marginBottom = "下外边距",
+
+  -- ---- 内边距 ----
+  padding = "四边内边距(内容与边框的距离)",
+  paddingLeft = "左内边距",
+  paddingTop = "上内边距",
+  paddingRight = "右内边距",
+  paddingBottom = "下内边距",
+
+  -- ---- 容器 ----
+  orientation = "子控件的排列方向:vertical 竖排 / horizontal 横排",
+  gravity = "自己内部内容的对齐方式(与 layout_gravity 相反)",
+  fitsSystemWindows = "内容避开状态栏与导航栏",
+  columnCount = "列数(GridLayout)",
+  rowCount = "行数(GridLayout)",
+  clipToPadding = "子控件是否被裁剪到内边距范围内",
+
+  -- ---- 外观 ----
+  background = "背景:可写颜色 #AARRGGBB,也可写图片路径",
+  backgroundColor = "背景色,只接受颜色值",
+  CardElevation = "卡片阴影高度(仅 MaterialCardView)",
+  radius = "卡片圆角半径(仅 MaterialCardView)",
+  StrokeWidth = "描边宽度",
+  StrokeColor = "描边颜色",
+  alpha = "整体透明度:0 全透明 ~ 1 不透明",
+  Rotation = "绕中心旋转的角度",
+  RotationX = "绕水平轴翻转的角度",
+  RotationY = "绕垂直轴翻转的角度",
+  elevation = "阴影高度(API 21+)",
+  visibility = "可见性:visible 显示 / invisible 占位隐藏 / gone 不占位隐藏",
+
+  -- ---- 文本 ----
+  text = "显示的文本内容",
+  hint = "输入框为空时的提示文字",
+  textColor = "文字颜色",
+  hintTextColor = "提示文字颜色",
+  textSize = "字号,如 16sp",
+  textStyle = "字形:normal / bold / italic / bold|italic",
+  singleLine = "是否强制单行(true 时不会换行)",
+  maxLines = "最大显示行数",
+  maxEms = "单行最多显示几个字符宽(超出省略)",
+  maxWidth = "最大宽度",
+  maxHeight = "最大高度",
+  minWidth = "最小宽度",
+  minHeight = "最小高度",
+  ellipsize = "文字超长时的省略方式:start / end / middle / marquee",
+
+  -- ---- 图片 ----
+  src = "图片路径(相对项目目录,也支持网络地址)",
+  scaleType = "图片缩放方式:fitXY 拉伸 / fitCenter 等比居中 / centerCrop 裁切填满 等",
+  ColorFilter = "叠加在图片上的颜色滤镜",
+
+  -- ---- 事件 ----
+  onClick = "点击回调:可写函数,也可写要调用的全局函数名",
+  onLongClick = "长按回调:写法同 onClick",
+
+  -- ---- 输入 ----
+  inputType = "输入类型:text 文本 / number 数字 / textPassword 密码 等",
+  imeOptions = "软键盘右下角按键:actionDone 完成 / actionSearch 搜索 等",
+  password = "是否作为密码框显示(true 时输入内容被打码)",
+
+  -- ---- ConstraintLayout ----
+  layout_constraintStart_toStartOf = "本控件左边 对齐 目标控件左边",
+  layout_constraintStart_toEndOf = "本控件左边 对齐 目标控件右边",
+  layout_constraintEnd_toEndOf = "本控件右边 对齐 目标控件右边",
+  layout_constraintEnd_toStartOf = "本控件右边 对齐 目标控件左边",
+  layout_constraintTop_toTopOf = "本控件上边 对齐 目标控件上边",
+  layout_constraintTop_toBottomOf = "本控件上边 对齐 目标控件下边",
+  layout_constraintBottom_toBottomOf = "本控件下边 对齐 目标控件下边",
+  layout_constraintBottom_toTopOf = "本控件下边 对齐 目标控件上边",
+  layout_constraintLeft_toLeftOf = "同 layout_constraintStart_toStartOf",
+  layout_constraintLeft_toRightOf = "同 layout_constraintStart_toEndOf",
+  layout_constraintRight_toRightOf = "同 layout_constraintEnd_toEndOf",
+  layout_constraintRight_toLeftOf = "同 layout_constraintEnd_toStartOf",
+
+  -- ---- RelativeLayout ----
+  layout_above = "放在目标控件的上方",
+  layout_below = "放在目标控件的下方",
+  layout_toLeftOf = "放在目标控件的左侧",
+  layout_toRightOf = "放在目标控件的右侧",
+  layout_alignLeft = "左边与目标控件对齐",
+  layout_alignRight = "右边与目标控件对齐",
+  layout_alignTop = "上边与目标控件对齐",
+  layout_alignBottom = "下边与目标控件对齐",
+  layout_alignBaseline = "文字基线与目标控件对齐",
+  layout_alignParentLeft = "贴父容器左边",
+  layout_alignParentRight = "贴父容器右边",
+  layout_alignParentTop = "贴父容器顶部",
+  layout_alignParentBottom = "贴父容器底部",
+  layout_centerInParent = "在父容器中水平垂直都居中",
+  layout_centerHorizontal = "在父容器中水平居中",
+  layout_centerVertical = "在父容器中垂直居中",
+
+  -- ---- 其它 ----
+  tag = "附加标记,可存任意值,代码里用 getTag() 取回",
+  minimumWidth = "最小宽度",
+  minimumHeight = "最小高度",
+  drawingCacheQuality = "绘制缓存质量:auto / low / high(高版本已弃用)",
+  importantForAccessibility = "无障碍重要性:auto / yes / no",
+  layerType = "图层类型:none / software / hardware",
+  textAlignment = "文字对齐方向(API 17+)",
+  autoLink = "自动识别链接:web / email / phone / all 等",
+  scrollbarStyle = "滚动条样式:insideOverlay / outsideOverlay 等",
+  layout_scrollFlags = "AppBarLayout 中的滚动行为:scroll / enterAlways 等",
+  layout_collapseMode = "折叠工具栏中的折叠方式:pin 固定 / parallax 视差",
+  layout_behavior = "绑定 CoordinatorLayout 行为,如 appbar_scrolling_view_behavior",
+  layout_anchor = "以目标控件为锚点定位",
+  layout_collapseParallaxMultiplier = "视差系数(0~1)",
+}
+
 ns = {
   "Basic Controls",
   "Selection/Switch Controls",
