@@ -434,7 +434,7 @@ end
 cd_list.onItemClick = function(l, v, p, i)
   local child = chids[p]
   cd_dlg.dismiss()
-  if child then getCurr(child) end
+  if child then method.getCurr(child) end
 end
 
 check_list.onItemClick = function(l, v, p, i)
@@ -494,7 +494,7 @@ func["父控件"] = function()
   if p.Tag == nil then
     print("已经是顶部控件")
   else
-    getCurr(p)
+    method.getCurr(p)
   end
 end
 

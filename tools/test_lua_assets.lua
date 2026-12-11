@@ -320,6 +320,77 @@ check("formatAttrList 不修改入参", function()
   assert(src[1] == "id" and src[2] == "layout_width", "入参被改写")
 end)
 
+check("有值的属性行不会把 Spannable 对象的地址串拼进文本", function()
+  -- 早期实现先 getSpannableString 得到 Java 对象,再 tostring() 拼说明,
+  -- 结果得到 "android.text.SpannableString@1f2a3b\n说明"。
+  local row = method.formatAttributeRow("layout_width", "match_parent")
+  local text = tostring(row)
+  assert(not text:find("SpannableString@"), "文本里出现了对象地址串: " .. text)
+  assert(not text:find("android%.text"), "文本里出现了类名: " .. text)
+end)
+
+check("有值的属性行含 key 与 value 原文", function()
+  local row = method.formatAttributeRow("layout_width", "match_parent")
+  local text = tostring(row)
+  if type(row) ~= "string" then
+    -- Spannable 分支:替身环境拿不到原文,只验证构造成功
+    assert(row ~= nil)
+    return
+  end
+  assert(text:find("layout_width", 1, true), "缺键名")
+  assert(text:find("match_parent", 1, true), "缺值")
+end)
+
+check("未设置值的属性不显示 '= nil'", function()
+  local row = method.formatAttributeRow("someUnknownProp", nil)
+  assert(tostring(row) == "someUnknownProp", "不应出现 '= nil': " .. tostring(row))
+  -- 有说明但未设值的键:第一行只有键名,不能带 "= nil"
+  local row2 = method.formatAttributeRow("layout_width", nil)
+  local text = tostring(row2)
+  if type(row2) == "string" then
+    assert(not text:find("= nil", 1, true), "出现了 '= nil': " .. text)
+    assert(text:find("layout_width", 1, true))
+  end
+end)
+
+check("adapter 逐项添加,不把对象强转成字符串", function()
+  -- String(list) 会把 SpannableString 转成地址串或直接抛异常,
+  -- 异常一抛 getCurr 整体中断,面板全空。
+  local f = io.open(ROOT .. "/app/src/main/assets/layouthelper/method.lua", "r")
+  local src = f:read("*a")
+  f:close()
+  assert(src:find("ArrayListAdapter%(activity, items%)"), "应使用 List 重载")
+  -- 注释里会提到旧写法,只查代码行
+  for line in src:gmatch("[^\n]+") do
+    local code = line:gsub("%-%-.*$", "")
+    assert(not code:find("String%(list%)"), "不应再用 String(list) 强转: " .. line)
+  end
+end)
+
+check("method 导出了界面要用到的全部入口", function()
+  -- getCurr 曾经只写成全局 `function getCurr(v)`,没挂到 _M。
+  -- main.lua 拿到的是模块表,点击控件时 `method.getCurr` 是 nil,
+  -- 属性面板完全不显示 —— 而任何语法检查都发现不了。
+  for _, name in ipairs({ "showlayout", "dumplayout", "getCurr",
+                          "onTouch", "adapter", "formatAttrList",
+                          "getDefaultLayoutDrawable" }) do
+    assert(type(method[name]) == "function", "method 缺少导出: " .. name)
+  end
+  assert(type(method.attrKeys) == "table", "method.attrKeys 应为表")
+end)
+
+check("main.lua 不直接调用模块内部函数", function()
+  -- main.lua 只能通过 `method.xxx` 访问,直接写 `getCurr(...)` 会命中全局
+  -- 而不是模块函数(模块内的 getCurr 已不存在)。
+  local f = io.open(ROOT .. "/app/src/main/assets/layouthelper/main.lua", "r")
+  local src = f:read("*a"); f:close()
+  for line in src:gmatch("[^\n]+") do
+    local code = line:gsub("%-%-.*$", "")
+    assert(not code:find("[^%w_%.]getCurr%s*%("),
+      "main.lua 应写 method.getCurr(…): " .. line)
+  end
+end)
+
 check("attrKeys 与面板行一一对应", function()
   -- 这是点击回调的依据:位置 -> 纯键名。这里用替身验证结构,
   -- 真机上的排序规则由 getCurr 保证。

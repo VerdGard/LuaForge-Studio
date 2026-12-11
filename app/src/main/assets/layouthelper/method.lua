@@ -159,6 +159,11 @@ end
 -- 为什么按版本分支:`SpannableString` 对 UTF-8 下标的要求在 28 之前不同,
 -- 中文键名会错位染色。
 local function getSpannableString(key, str)
+  -- 未设置值的属性只显示键名。早先无说明的分支会把 nil 直接拼成
+  -- `key = nil`,面板上看着像"这个属性被设成了 nil"。
+  if str == nil then
+    return tostring(key)
+  end
   local text = key .. " = " .. tostring(str)
   if bindClass("android.os.Build").VERSION.SDK_INT < 28 then
     return text
@@ -199,29 +204,34 @@ end
 -- `match_parent` 与 `fill` 是否等价 —— 不查文档根本看不出来。
 -- 把一句话说明挂在行下,用户不必离开预览界面。
 --
--- ## 为什么塞进同一个 TextView
+-- ## 为什么要一次性在纯文本上套 Span
 --
--- 列表项是 `android.R.layout.simple_list_item_1`,只有一个 TextView,
--- `ArrayListAdapter` 只会调它的 `setText`。要两行且字号/颜色不同,
--- 只能靠 Spannable 在一段文本内做相对字号与前景色 —— 换自定义 Adapter
--- 会把 `fd_list` 的点击回调、`getItem` 取值一整套都推翻。
+-- 早期写法是先 `getSpannableString(key, value)` 得到带值染色的 Spannable,
+-- 再用 `tostring(head) .. "\n" .. desc` 拼上说明。两个问题:
+--
+--   1. `head` 是 Java 对象,`tostring()` 出来是 `android.text.SpannableString@1f2a3b`
+--      这种地址串 —— 说明文字被粘在一串垃圾后面;
+--   2. 拼出来的虽然还是字符串,但**值的染色区间**已经失效,因为外层又包了一层。
+--
+-- 现在改成:先在纯文本上把整行拼好(`key = value\n说明`),再对已知的两段
+-- 区间分别套 Span。区间由 `#key` 与 `#desc` 直接算出,不依赖中间对象的字符串形态。
 --
 -- @param key string 属性名
 -- @param value any|nil 当前值;nil 表示该属性尚未设置
 local function formatAttributeRow(key, value)
-  local head
-  if value == nil then
-    head = tostring(key)
-  else
-    head = getSpannableString(key, value)
+  local keyText = tostring(key)
+  local headText = value == nil and keyText or (keyText .. " = " .. tostring(value))
+  local desc = attrDescription(key)
+
+  -- 无说明:只显示 `key` 或 `key = value`
+  if desc == nil then
+    return getSpannableString(keyText, value)
   end
 
-  local desc = attrDescription(key)
-  if desc == nil then return head end
+  local text = headText .. "\n" .. desc
 
-  local text = tostring(head) .. "\n" .. desc
+  -- 旧版本没有稳定的 UTF-8 下标 Span 支持,退回两行纯文本
   if bindClass("android.os.Build").VERSION.SDK_INT < 28 then
-    -- 旧版本没有稳定的 UTF-8 下标 Span 支持,退回"两行纯文本"
     return text
   end
 
@@ -232,14 +242,24 @@ local function formatAttributeRow(key, value)
     local Spanned = bindClass "android.text.Spanned"
 
     local s = SpannableString(text)
-    local headLen = utf8.len(tostring(head))
-    local start = headLen + 2          -- 跳过换行符
-    local finish = utf8.len(text)
 
-    s.setSpan(RelativeSizeSpan(0.82), start, finish, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    -- 第一段:`key` 之后的值部分(仅当有值)染主题色
+    if value ~= nil then
+      local valueStart = utf8.len(keyText .. " = ")
+      s.setSpan(
+        ForegroundColorSpan(Colors.colorPrimary),
+        valueStart,
+        utf8.len(headText),
+        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    end
+
+    -- 第二段:说明整段缩小并降亮度
+    local descStart = utf8.len(headText) + 1      -- 跳过换行符
+    local descEnd = utf8.len(text)
+    s.setSpan(RelativeSizeSpan(0.82), descStart, descEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     s.setSpan(
       ForegroundColorSpan(Luadiv.themeColor("colorOnSurfaceVariant", 0xFF888888)),
-      start, finish, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+      descStart, descEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     return s
   end)
   return ok and spannable or text
@@ -277,13 +297,39 @@ local function isInstance(v, class)
   return ok and result
 end
 
---- 给 ListView 塞字符串列表(每次替换适配器,避免旧数据残留)。
+--- 给 ListView 塞一行行文本(每次替换适配器,避免旧数据残留)。
 --
--- `String(list)` 不是"转字符串":luajava 用 `String` 类对象接收表参数时会
--- 构造 `String[]` 数组,正好匹配 `ArrayListAdapter(Context, T[])` 这个重载。
+-- ## 为什么不再用 `String(list)`
+--
+-- 早先写法是 `ArrayListAdapter(activity, String(list))`,依赖 luajava 把表
+-- 转成 `String[]` 并匹配 `ArrayListAdapter(Context, T[])` 重载。那时列表里
+-- 全是纯 Lua 字符串,所以没问题。
+--
+-- 属性行改成带说明的两行文本后,元素是 `SpannableString` **Java 对象**。
+-- 强转成 `String[]` 会让每个元素走一次 `toString()`,得到
+-- `android.text.SpannableString@1f2a3b` 这种地址串;某些实现下还会因
+-- 无法转换而抛异常 —— 异常一抛,`getCurr` 整体中断,**属性面板整个空白**。
+--
+-- 现在先建空适配器,再逐项 `add`。`ArrayListAdapter.add(T)` 接收 Object,
+-- 原样保留元素类型;`getView` 里对 `CharSequence` 走 `setText(CharSequence)`,
+-- 因此 Span 生效。
+--
 -- 第一个参数 `activity` 不能省 —— 少了它就没有 Context,适配器建不出来。
 function _M.adapter(id, list)
-  id.setAdapter(ArrayListAdapter(activity, String(list)))
+  -- 用 `ArrayList<Object>` 承接,而不是让 luajava 去猜泛型 T:
+  -- `ArrayListAdapter(Context)` 的 T 在擦除后是 Object,但重载解析时
+  -- luajava 需要能确定参数类型,显式传一个 List 更稳。
+  local items = ArrayList()
+  for i = 1, #list do
+    local item = list[i]
+    -- 单项失败(极端情况下某个值无法转成 CharSequence)不能连累整张面板:
+    -- 退化成它的纯文本,行还在,只是没有样式。
+    local ok = pcall(function() items.add(item) end)
+    if not ok then
+      items.add(tostring(item))
+    end
+  end
+  id.setAdapter(ArrayListAdapter(activity, items))
 end
 
 --- 面板顶部的操作项(不是属性,点了执行动作)。
@@ -323,7 +369,7 @@ _M.attrKeys = {}
 --     而 GridLayout 模板有 4 个操作项、TextView 只有 2 个,id 根本不在第 4 行;
 --  2. **反复重排**。每次 `remove`/`insert` 都会触发一次 `notifyDataSetChanged`
 --     与列表重排,属性多的控件(如 TextView 有 30 多个键)要重排几十次。
-function getCurr(v)
+function _M.getCurr(v)
   curr = v.Tag
   currView = v
   fd_title.setText(tostring(v.Class.getSimpleName()))
@@ -457,7 +503,7 @@ function _M.onTouch(v, e)
     local dx = e.getRawX() - lastX
     local dy = e.getRawY() - lastY
     if dx * dx < 100 and dy * dy < 100 then
-      getCurr(v)
+      _M.getCurr(v)
     end
     return true
   end
