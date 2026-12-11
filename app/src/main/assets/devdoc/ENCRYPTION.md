@@ -192,16 +192,16 @@ assets/main.lua  = AES( ChaCha20( XXTEA( 字节码 ) ) )
 
 **注意**:嵌套层的顺序要与解密代码**严格对应**,错一层就是全黑屏。建议每层带版本号,升级时能明确报出"第几层失败"。
 
-### 3.3 方案 C:符号与表情混淆
+### 3.3 方案 C:符号与字符混淆
 
-**思路**:破坏标识符语义,让反编译结果难以阅读。Lua 的标识符**允许 UTF-8 字符**,因此可以用表情、全角字符。
+**思路**:破坏标识符语义,让反编译结果难以阅读。Lua 的标识符**允许 UTF-8 字符**,因此可以用全角字符、非 ASCII 标识符。
 
 ```lua
 -- 原始
 local function calculateDamage(base, level) return base * level * 1.5 end
 
 -- 混淆后
-local function 🔥(😀, 🌙) return 😀 * 🌙 * 1.5 end
+local function ｃａｌｃ(ｂａｓｅ, ｌｖ) return ｂａｓｅ * ｌｖ * 1.5 end
 ```
 
 **实现**:在 dump 前重写 `Proto` 的 `locvars` 与字符串常量表;或在源码层用 `luaparser` 遍历 AST 替换 `Name` 节点。

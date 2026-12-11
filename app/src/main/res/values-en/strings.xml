@@ -217,7 +217,7 @@
     <string name="welcome_feature_project_desc">Easily organize multiple Lua projects</string>
     <string name="welcome_permissions_title">Permissions</string>
     <string name="welcome_permissions_desc">The following permissions are needed to manage your project files</string>
-    <string name="welcome_permissions_all_granted">✓ All permissions granted</string>
+    <string name="welcome_permissions_all_granted">All permissions granted</string>
     <string name="welcome_permissions_request">Please grant the following permissions to continue</string>
     <string name="welcome_permission_storage_name_all">All files access</string>
     <string name="welcome_permission_storage_desc_all">Required to fully manage all project files and folders</string>

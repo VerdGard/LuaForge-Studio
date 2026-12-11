@@ -10,10 +10,10 @@ LuaForge-Studio 提供一套 **Lua 原生 Compose DSL**:界面用 Lua 直接描�
 
 | | 说明 |
 |---|---|
-| ✅ 是真的 Compose | 节点最终落在 Compose 的 SlotTable 里,`state.value` 的读取会被快照系统记录,状态变化**按 group 精确重组** |
-| ✅ 写法是 Lua | 用 Lua 的表、闭包、`if`/`for` 描述界面,不需要写 Kotlin |
-| ❌ 不是"调用 @Composable 函数" | `@Composable` 函数编译后签名被改写(注入 `Composer`/`$changed`),Lua 侧无法直接调用 |
-| ❌ 不做自动合并 | 状态变更后整段 content 闭包会重新执行(与手写 Compose 相同),请保持调用顺序稳定 |
+| 是 Compose | 节点最终落在 Compose 的 SlotTable 里,`state.value` 的读取会被快照系统记录,状态变化**按 group 精确重组** |
+| 写法是 Lua | 用 Lua 的表、闭包、`if`/`for` 描述界面,不需要写 Kotlin |
+| 不是"调用 @Composable 函数" | `@Composable` 函数编译后签名被改写(注入 `Composer`/`$changed`),Lua 侧无法直接调用 |
+| 不做自动合并 | 状态变更后整段 content 闭包会重新执行(与手写 Compose 相同),请保持调用顺序稳定 |
 
 > **关键约束(与手写 Compose 一致)**:同一 group 内每次组合的**组件调用顺序必须稳定**。
 > 不要在 `Column{...}` 里"有时调用 A 有时不调用 A 且没有 key",那会让位置记忆化错位。

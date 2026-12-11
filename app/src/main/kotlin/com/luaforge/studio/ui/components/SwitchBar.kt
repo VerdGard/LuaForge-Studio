@@ -33,12 +33,12 @@ fun SwitchBar(
     colors: SwitchBarColors = SwitchBarDefaults.colors(),
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
 ) {
-    // ✅ 核心修复：使用 Card 的 onClick 参数处理点击和波纹
+    // 用 Card 的 onClick 参数处理点击和波纹
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = colors.containerColor),
         shape = MaterialTheme.shapes.medium,
-        onClick = { onCheckedChange(!checked) }, // ✅ 自动处理带圆角的波纹
+        onClick = { onCheckedChange(!checked) }, // 自动处理带圆角的波纹
         enabled = enabled,
     ) {
         Row(

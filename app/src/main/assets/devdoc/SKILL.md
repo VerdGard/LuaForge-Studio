@@ -44,7 +44,7 @@ description: "编写与调试 LuaForge-Studio 的 Lua/.aly 项目,并通过内�
 
 > **宁可多花十秒查控件,也不要手写一个假的。**
 
-| 需求 | ❌ 不要这么干 | ✅ 应该用 |
+| 需求 | 反例:不要这么干 | 正例:应该用 |
 |---|---|---|
 | 底部导航栏 | `ImageView` + `LinearLayout` 手拼 | **`BottomNavigationView`** + `.Menu.add(...)` |
 | 顶部标签切换 | 一排 `Button` 自己写选中态 | **`TabLayout` + `ViewPager2` + `TabLayoutMediator`** |
@@ -73,7 +73,7 @@ description: "编写与调试 LuaForge-Studio 的 Lua/.aly 项目,并通过内�
 
 - 运行时是**编译进 `libluajava.so` 的 C 版 Lua**(JNI `app/src/main/jni/luajava/`,
   链接 `lua` 静态库;Java 侧 `System.loadLibrary("luajava")`)。
-- ⚠️ **版本宏不自洽,不要在文档/注释里断言具体版本号**。`app/src/main/jni/lua/lua.h:19-24` 同时写着
+- 注意:**版本宏不自洽,不要在文档/注释里断言具体版本号**。`app/src/main/jni/lua/lua.h:19-24` 同时写着
   `LUA_VERSION_MAJOR "5"` / `MINOR "5"` / `RELEASE "0"`,但 `LUA_VERSION_NUM 504`。
   代码基线是 **Lua 5.4 系列**(含 `lua_newuserdatauv`、`lua_resetthread` 等 5.4 专有 API),
   在此之上做了本仓库自定义语法扩展(§1.2)。
@@ -112,7 +112,7 @@ description: "编写与调试 LuaForge-Studio 的 Lua/.aly 项目,并通过内�
 | global | `global x` / `global <const> y` / `global *` / `global function f()` | `lparser.c:2582` | 可用(`global` 是保留字) |
 | defer | `defer <block> end` | `lparser.c:2905` | **不可用**,见下 |
 
-#### ⚠️ `defer` 不可用
+#### 注意:`defer` 不可用
 
 `deferstat` 把块编译成闭包后,生成的是一条**立即调用全局函数 `defer(closure)`**
 的指令(`lparser.c:2931` 的 `singlevaraux(..., "defer", ...)` 与紧接着的 `OP_CALL`),
@@ -543,7 +543,7 @@ tick.stop()
 **`loadmenu(menu, spec[, root[, n]])`** —— 把 Lua 表描述写进 `Menu` 对象。
 `n` 表示前 n 项 `SHOW_AS_ACTION_ALWAYS`。详见 `WidgetsCatalog.md` 的菜单配方。
 
-#### ⚠️ 不要用的名字
+#### 注意:不要用的名字
 
 | 名字 | 原因 |
 |---|---|
@@ -745,7 +745,7 @@ Http.setHeader({ ["X-Token"] = "xxx" })     -- HashMap<String,String>
 
 - 回调在 `onPostExecute`(**主线程**)触发,可直接更新 UI。
 - `Http` 是**类**不是实例:`Http.get(...)`,不要 `Http():get(...)`。
-- ⚠️ **不要写 `import "Http"`**:`import(package)` 不做前缀补全,短名会直接报
+- 注意:**不要写 `import "Http"`**:`import(package)` 不做前缀补全,短名会直接报
   `cannot find Http`;短名前缀解析只发生在 `_G` 的元表访问路径上。
 
 **次选 `Https.*`**(OkHttp):仅当 `global_utils` 含 `OkHttpUtil` 时才有,见 `OkHttpUtil.md`。
@@ -785,8 +785,8 @@ Http.setHeader({ ["X-Token"] = "xxx" })     -- HashMap<String,String>
 | `decrypt` | 加密脚本加载 | `loadfile` / `dofile` / `load` |
 | `luaparser` | Lua 源码解析(IDE 用) | — |
 
-> ⚠️ `lsqlite3` 目录存在但**未接入顶层 `CMakeLists.txt`**,不随包构建 —— **别写 `require "lsqlite3"`**。
-> ⚠️ `socket` **没有** `luaopen_socket`,写 `require "socket"` 会失败,要用 `require "socket.core"`。
+> 注意:`lsqlite3` 目录存在但**未接入顶层 `CMakeLists.txt`**,不随包构建 —— **别写 `require "lsqlite3"`**。
+> 注意:`socket` **没有** `luaopen_socket`,写 `require "socket"` 会失败,要用 `require "socket.core"`。
 
 #### 常用库的最小可运行示例
 

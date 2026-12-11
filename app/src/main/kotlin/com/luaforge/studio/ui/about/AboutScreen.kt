@@ -494,7 +494,10 @@ fun LicenseDetailDialog(license: LibraryLicense, onDismiss: () -> Unit) {
                             .align(Alignment.TopEnd)
                             .padding(8.dp)
                     ) {
-                        Text(text = "✕", style = MaterialTheme.typography.titleMedium)
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = null
+                        )
                     }
                 }
 

@@ -93,7 +93,7 @@ Http.download("https://example.com/a.zip", "/sdcard/a.zip",
 - **失败时只有两个参数** `(code, message)`,且 `code == -1`
 - 全局默认头:`Http.setHeader(t)` / `setCookie(s)` / `setUserAgent(s)` / `setReferer(s)`
 - 回调在 `onPostExecute`(**主线程**)触发,可直接更新 UI
-- ⚠️ **不要写 `import "Http"`**:`import(package)` 不做前缀补全,短名会报
+- 注意:**不要写 `import "Http"`**:`import(package)` 不做前缀补全,短名会报
   `cannot find Http`;短名解析只发生在 `_G` 的元表访问路径上
 
 ### 2.2 次选 `Https.*`(OkHttp)
@@ -108,7 +108,7 @@ Http.download("https://example.com/a.zip", "/sdcard/a.zip",
 ### 2.3 原生 socket
 
 ```lua
-local socket = require "socket.core"    -- ⚠️ 没有 luaopen_socket,require "socket" 会失败
+local socket = require "socket.core"    -- 注意:没有 luaopen_socket,require "socket" 会失败
 ```
 
 基于原生 `libsocket.so`,与 Java 层无关。

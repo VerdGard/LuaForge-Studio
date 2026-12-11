@@ -82,12 +82,12 @@ activity.newActivity("other/main.lua", R.anim.slide_in, R.anim.slide_out)
 新页面里取参数:
 
 ```lua
-local a0 = activity.getArg(0)          -- 第 1 个参数(⚠️ 下标 0 起)
+local a0 = activity.getArg(0)          -- 第 1 个参数(注意:下标 0 起)
 local a1 = activity.getArg(1)          -- 第 2 个参数
 local q  = activity.getQuery("k")      -- 从 Intent data 的 Uri 查询串取
 ```
 
-> ⚠️ `getArg` 的实现是 `if (arg == null || arg.length >= idx) return nil; return arg[idx]`。
+> 注意:`getArg` 的实现是 `if (arg == null || arg.length >= idx) return nil; return arg[idx]`。
 > **下标是 0 起**,而且那个边界判断写反了 —— 传入等于长度的下标会越界。
 > 安全写法:`for i = 0, #params - 1 do ... end`,不要靠它做边界检查。
 
@@ -399,7 +399,7 @@ local obj  = cjson.decode(text)
 
 local crypt = require "crypt"        -- base64 / hex / sha1 / hmac
 print(crypt.base64encode("hi"))
-print(crypt.hexencode(crypt.sha1("abc")))    -- ⚠️ sha1 返回二进制,必须 hexencode
+print(crypt.hexencode(crypt.sha1("abc")))    -- 注意:sha1 返回二进制,必须 hexencode
 ```
 
 `LuaUtil` 的现成方法(静态,经 luajava 直接调):

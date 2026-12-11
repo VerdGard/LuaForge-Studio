@@ -541,16 +541,16 @@ function M.help()
 适配版本[Lua 5.5]
 交流群聊[785474606]
 联系作者[light.partridge.tgof@mask.me(常用)/xmabyss@gmail.com]
-★ 开源说明：
+· 开源说明：
 本模块已在GitHub开源
 仓库地址: https://github.com/YuYuanJinn/LuaMemory
 我的博客：YuYuanJinn.github.io
 开源协议: Apache License 2.0
 欢迎Star、Fork、提交Issue和Pull Request
-★ 使用方法
+· 使用方法
 如：
 local Abyss = require "memory"
-★ 函数名[start]
+· 函数名[start]
 Abyss.start({自定义溢出警告KB,GC触发阈值,GC步长速度,冷却时间,Lua峰值内存,压力阀值,调试模式,检查间隔,Java GC开关})
 使用提示
 参数以table形式传入，其中GC触发阈值、GC步长速度可以调整为动态自适应模式，调试模式和Java GC开关为布尔值类型
@@ -577,7 +577,7 @@ Abyss.start()
 解释:默认模式，调试模式不开启
 注意事项
 默认模式为: alert=2000,pause=80,stepmul=180,cooling_time=2,peak_memory=2936210,pressure_threshold=0.8,debug=false,interval=1000,java_gc=true (偏性能模式)
-★ 函数名[start_manual]
+· 函数名[start_manual]
 Abyss.start_manual({自定义溢出警告KB,GC触发阈值,GC步长速度,冷却时间,Lua峰值内存,压力阀值,调试模式,检查间隔,Java GC开关})
 使用提示
 此函数为手动模式启动，参数与start相同，启动后需要用户自行在定时器中调用tick()
@@ -586,7 +586,7 @@ Abyss.start_manual({alert=2000,pause=90,stepmul=200})
 解释:手动模式启动，参数同上
 注意事项
 启动后必须在定时器或循环中手动调用Abyss.tick()才会执行内存检查
-★ 函数名[tick]
+· 函数名[tick]
 Abyss.tick()
 使用提示
 此函数为手动模式下的单次内存检查，仅在手动模式(start_manual)启动后可用
@@ -595,14 +595,14 @@ Abyss.tick()
 解释:执行一次内存检查
 注意事项
 严禁在帧循环或高频定时器中调用，建议放在500ms以上的定时器中
-★ 函数名[stop]
+· 函数名[stop]
 Abyss.stop()
 使用提示
 此函数为停止内存管理模块，会清理所有资源(协程、Handler、JNI引用)
 正确使用示例
 Abyss.stop()
 解释:停止模块并清理资源
-★ 函数名[monitoring]
+· 函数名[monitoring]
 Abyss.monitoring()
 使用提示
 此函数为监测内存占用，以及监测内存泄露，独立于主模块可随时调用
@@ -612,14 +612,14 @@ print("内存: "..mem.."KB, Java: "..java_mb.."MB, 泄露: "..tostring(leak))
 解释:返回当前Lua内存(KB)、是否泄漏、Java内存(MB)
 注意事项
 可以使用三个变量来储存返回的数据
-★ 函数名[force_gc]
+· 函数名[force_gc]
 Abyss.force_gc()
 使用提示
 此函数为手动触发完整GC(Lua全量回收 + luajava.clear() + Java GC)
 正确使用示例
 Abyss.force_gc()
 解释:立即执行一次完整的垃圾回收
-★ 函数名[get_status]
+· 函数名[get_status]
 Abyss.get_status()
 使用提示
 此函数为获取当前内存状态信息
@@ -630,7 +630,7 @@ print("Java内存: "..status.java_mb.."MB")
 print("总内存: "..status.total_mb.."MB")
 print("运行状态: "..tostring(status.running))
 print("模式: "..status.mode)
-★ 函数名[on_destroy]
+· 函数名[on_destroy]
 Abyss.on_destroy()
 使用提示
 此函数为页面销毁时的标准清理，应在全局onDestroy函数中调用
@@ -639,7 +639,7 @@ function onDestroy()
     Abyss.on_destroy()
 end
 解释:停止模块并执行完整清理
-★ 函数名[help]
+· 函数名[help]
 Abyss.help()
 使用提示
 此函数是提供帮助用的
@@ -656,16 +656,16 @@ Module version [2.0.0]
 Adaptation version [Lua 5.5]
 Communication group chat [785474606]
 Contact the author[ light.partridge.tgof@mask.me (Commonly used)/ xmabyss@gmail.com ]
-★ Open source explanation:
+· Open source explanation:
 This module has been open sourced on GitHub
 Warehouse address: https://github.com/YuYuanJinn/LuaMemory
 My Blog: YuYuanJinn.github.io
 Open source license: Apache License 2.0
 Welcome Star, Fork, Submit Issue and Pull Request
-★ Instructions for use
+· Instructions for use
 For example:
 local Abyss = require "memory"
-★ Function name [start]
+· Function name [start]
 Abyss.start ({Custom overflow warning KB, GC trigger threshold, GC step speed, cooldown time, Lua peak memory, pressure threshold, debug mode, check interval, Java GC switch})
 Usage tips
 The parameters are passed in the form of a table, where the GC trigger threshold and GC step speed can be adjusted to dynamic adaptive mode, debugging mode, and Java GC switch are Boolean values
@@ -692,7 +692,7 @@ Abyss.start()
 Explanation: Default mode, debug mode is not enabled
 Precautions
 The default mode is: alert=2000,pause=80,stepmul=180,cooling_time=2,peak_memory=2936210,pressure_threshold=0.8,debug=false,interval=1000,java_gc=true ( Performance oriented mode)
-★ Function name [start_manual]
+· Function name [start_manual]
 Abyss.start_manual ({Custom overflow warning KB, GC trigger threshold, GC step speed, cooldown time, Lua peak memory, pressure threshold, debug mode, check interval, Java GC switch})
 Usage tips
 This function is started in manual mode with the same parameters as start. After starting, the user needs to call ticke() in the timer
@@ -701,7 +701,7 @@ Abyss.start_manual({alert=2000,pause=90,stepmul=200})
 Explanation: Manual mode starts, with the same parameters as above
 Precautions
 After startup, Abyss. tick() must be manually called in a timer or loop to perform memory checks
-★ Function name [tick]
+· Function name [tick]
 Abyss.tick()
 Usage tips
 This function is a single memory check in manual mode and is only available after starting manual mode (start_manual)
@@ -710,14 +710,14 @@ Abyss.tick()
 Explanation: Perform a memory check once
 Precautions
 It is strictly prohibited to call it in frame cycle or high frequency timer, and it is recommended to put it in the timer above 500ms
-★ Function name [stop]
+· Function name [stop]
 Abyss.stop()
 Usage tips
 This function stops the memory management module and clears all resources (coroutines, Handler, JNI references)
 Correct use of examples
 Abyss.stop()
 Explanation: Stop the module and clean up resources
-★ Function name [monitoring]
+· Function name [monitoring]
 Abyss.monitoring()
 Usage tips
 This function is used to monitor memory usage and memory leaks, and can be called at any time independently of the main module
@@ -727,14 +727,14 @@ Print ("Memory:".. Mem.. "KB, Java:".. Java_mb. "MB, Leakage:".. String (leak))
 Explanation: Returns the current Lua memory (KB), whether there is a leak, and Java memory (MB)
 Precautions
 Three variables can be used to store the returned data
-★ Function name [force_gc]
+· Function name [force_gc]
 Abyss.force_gc()
 Usage tips
 This function manually triggers the complete GC (Lua full recycle+Lua. clear()+Java GC)
 Correct use of examples
 Abyss.force_gc()
 Explanation: Perform a complete garbage collection immediately
-★ Function Name [get_stus]
+· Function Name [get_stus]
 Abyss.get_status()
 Usage tips
 This function is used to obtain the current memory status information
@@ -745,7 +745,7 @@ Print ("Java Memory:".. Status. java. mb. "MB")
 Print ("Total Memory:".. Status. total. mb. "MB")
 Print ("Running Status:".. Staging (status. running))
 Print ("Mode:".. Status. mode)
-★ Function name [o'destroy]
+· Function name [o'destroy]
 Abyss.on_destroy()
 Usage tips
 This function is the standard cleanup when the page is destroyed. It should be called in the global onDestroy function
@@ -754,7 +754,7 @@ function onDestroy()
 Abyss.on_destroy()
 end
 Explanation: Stop the module and perform a complete cleanup
-★ Function Name [help]
+· Function Name [help]
 Abyss.help()
 Usage tips
 This function is designed to provide assistance

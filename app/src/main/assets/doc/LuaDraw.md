@@ -220,7 +220,7 @@ local c = canvas.lockCanvas(holder)
 c.drawCircle(c, x, y, r, paint)   -- 注意:c 要作为第一个参数传回去
 ```
 
-> ⚠️ 这是本模块最容易踩的坑:方法**不会自动带上 self**。所有函数签名都是
+> 注意:这是本模块最容易踩的坑:方法**不会自动带上 self**。所有函数签名都是
 > `f(canvas, ...)`,手写时容易漏掉第一个 `c`。
 
 #### 为什么不要用 `canvas.get`
