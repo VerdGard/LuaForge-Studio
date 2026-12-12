@@ -316,20 +316,25 @@ end
 --
 -- 第一个参数 `activity` 不能省 —— 少了它就没有 Context,适配器建不出来。
 function _M.adapter(id, list)
-  -- 用 `ArrayList<Object>` 承接,而不是让 luajava 去猜泛型 T:
-  -- `ArrayListAdapter(Context)` 的 T 在擦除后是 Object,但重载解析时
-  -- luajava 需要能确定参数类型,显式传一个 List 更稳。
-  local items = ArrayList()
+  -- 建空适配器再逐项 add,不引入任何新绑定的类。
+  --
+  -- 这里**不能**用 `ArrayList()`:layouthelper 的 `classes.lua` 是显式白名单,
+  -- 只绑定它列出的那些控件类,不像 `import.lua` 那样给 `java.util.` 自动补前缀。
+  -- 写过 `local items = ArrayList()` 会得到 "attempt to call a nil value
+  -- (global 'ArrayList')" —— 在 onTouch 里抛,整个属性面板刷不出来。
+  --
+  -- `ArrayListAdapter(Context)` 走 `simple_list_item_1`,内部自带一个
+  -- `ArrayList`,正好用来逐项填。类本身在本文件顶部 `bindClass` 绑定过。
+  local a = ArrayListAdapter(activity)
   for i = 1, #list do
     local item = list[i]
-    -- 单项失败(极端情况下某个值无法转成 CharSequence)不能连累整张面板:
-    -- 退化成它的纯文本,行还在,只是没有样式。
-    local ok = pcall(function() items.add(item) end)
+    -- 单项失败不能连累整张面板:退化成纯文本,行还在,只是没有样式。
+    local ok = pcall(function() a.add(item) end)
     if not ok then
-      items.add(tostring(item))
+      a.add(tostring(item))
     end
   end
-  id.setAdapter(ArrayListAdapter(activity, items))
+  id.setAdapter(a)
 end
 
 --- 面板顶部的操作项(不是属性,点了执行动作)。

@@ -359,11 +359,16 @@ check("adapter 逐项添加,不把对象强转成字符串", function()
   local f = io.open(ROOT .. "/app/src/main/assets/layouthelper/method.lua", "r")
   local src = f:read("*a")
   f:close()
-  assert(src:find("ArrayListAdapter%(activity, items%)"), "应使用 List 重载")
+  assert(src:find("ArrayListAdapter%(activity%)"), "应建空适配器再逐项 add")
+  assert(src:find("id%.setAdapter%(a%)"), "应把逐项填好的适配器设置上去")
   -- 注释里会提到旧写法,只查代码行
   for line in src:gmatch("[^\n]+") do
     local code = line:gsub("%-%-.*$", "")
     assert(not code:find("String%(list%)"), "不应再用 String(list) 强转: " .. line)
+    -- layouthelper 的 classes.lua 是显式白名单,没有 ArrayList 这个全局;
+    -- 写成 ArrayList() 会在 onTouch 里抛 nil value,面板整个刷不出来。
+    assert(not code:find("ArrayList%s*%(%s*%)"),
+      "layouthelper 未绑定 ArrayList,不能直接构造: " .. line)
   end
 end)
 
